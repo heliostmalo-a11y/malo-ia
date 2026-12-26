@@ -14,7 +14,9 @@
  },
  "ollama": {
   "suspendre": false,
-  "programme": ""
+  "programme": "",
+  "modele": "qwen3-vl:4b-instruct",
+  "modeles": ""
  },
  "nuit": {
   "actif": false,

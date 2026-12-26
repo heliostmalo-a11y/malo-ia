@@ -30,6 +30,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## Ollama (moteur de la petite IA rapide, téléchargé seulement si elle est choisie)
+
+https://github.com/ollama/ollama, Copyright (c) Ollama, licence MIT. Malo-IA lance son propre serveur Ollama, séparé de celui du PC.
+
 ## DFlash2 (accélérateur de réponse, téléchargé par Strata)
 
 Copyright Inco AI, licence Apache 2.0. Strata en propose aussi une version modifiée : voir le fichier `NOTICE.md` fourni avec Strata.
@@ -44,4 +48,4 @@ Python 3.13, Python Software Foundation, licence PSF.
 
 ## Modèles
 
-Chaque modèle garde la licence de ses auteurs. Qwen3.8-Flash-Next : Qwen Community License 1.0, https://huggingface.co/Qwen/Qwen3.8-Flash-Next. Inkling-2-Mini, de Thinking Machines : Apache 2.0, https://huggingface.co/thinkingmachines/Inkling-2-Mini
+Chaque modèle garde la licence de ses auteurs. Qwen3.8-Flash-Next : Qwen Community License 1.0, https://huggingface.co/Qwen/Qwen3.8-Flash-Next. Inkling-2-Mini, de Thinking Machines : Apache 2.0, https://huggingface.co/thinkingmachines/Inkling-2-Mini. Qwen3-VL 4B : Apache 2.0, https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct

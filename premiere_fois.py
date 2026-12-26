@@ -14,17 +14,22 @@ from tkinter import filedialog, messagebox, ttk
 import psutil
 
 import config
+import moteur_ollama
 import pannes
 import reglages as R
 
 COMPLET, LEGER, PETIT = "IQ3_XXS", "Q2_0", "SQ-10"
+RAPIDE = moteur_ollama.MODELE
 LICENCE_QWEN = ("Qwen Community License 1.0", "https://huggingface.co/Qwen/Qwen3.8-Flash-Next")
 LICENCE_APACHE = ("Apache 2.0", "https://huggingface.co/thinkingmachines/Inkling-2-Mini")
-# De la plus exigeante à la moins exigeante. ram et vram : minimum en Gio, tel que Windows le donne (un PC « 16 Go » en montre 15 environ).
+LICENCE_RAPIDE = ("Apache 2.0", "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct")
+VRAM_PETIT_ENTIER = 12  # à partir de là, la petite IA de 26 milliards tient presque entière sur la carte
+# Par ordre de préférence. ram et vram : minimum en Gio, tel que Windows le donne (un PC « 16 Go » en montre 15 environ).
 IAS = {
     COMPLET: {"famille": "qwen", "nom": "Grande IA", "ram": 58, "vram": 15, "licence": LICENCE_QWEN},
     LEGER: {"famille": "qwen", "nom": "Grande IA allégée, moins précise", "ram": 30, "vram": 7, "licence": LICENCE_QWEN},
-    PETIT: {"famille": "inkling-2-mini", "nom": "Petite IA, moins savante", "ram": 14.5, "vram": 5.5, "licence": LICENCE_APACHE},
+    RAPIDE: {"famille": moteur_ollama.FAMILLE, "nom": "Petite IA rapide, la moins savante", "ram": 14.5, "vram": 5.5, "licence": LICENCE_RAPIDE},
+    PETIT: {"famille": "inkling-2-mini", "nom": "Petite IA, plus savante mais lente sur une carte de 6 Go", "ram": 14.5, "vram": 5.5, "licence": LICENCE_APACHE},
 }
 WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 GO = 1e9
@@ -68,7 +73,10 @@ def modeles_possibles(ram, vram):
 
 def modele_conseille(ram, vram):
     """Nom du modèle conseillé pour ce PC, ou None s'il est trop juste. Tailles en Gio."""
-    return next(iter(modeles_possibles(ram, vram)), None)
+    possibles = modeles_possibles(ram, vram)
+    if possibles[:1] == [RAPIDE] and vram >= VRAM_PETIT_ENTIER:
+        return PETIT
+    return next(iter(possibles), None)
 
 
 def place_necessaire(modele):
@@ -110,7 +118,7 @@ def controler(dossier, ram, carte, disque, webview2):
     conseil = modele_conseille(ram, vram)
     if conseil == LEGER:
         c.append(("attention", "Ce PC est plus juste que celui des essais (64 Go, carte de 16 Go) : la version allégée est conseillée. Elle n'a pas été essayée."))
-    elif conseil == PETIT:
+    elif conseil in (PETIT, RAPIDE):
         c.append(("attention", "Ce PC est trop juste pour la grande IA : une petite IA est proposée. Fermez les autres logiciels pendant son usage."))
     if not disque or not disque["eligible"]:
         c.append(("bloquant", "Le disque choisi ne convient pas : il faut un disque interne au format NTFS."))
@@ -193,6 +201,8 @@ def installer_accelerateur(modele):
 
 def fichiers_du_modele(dossier, modele):
     """Les fichiers complets du modèle trouvés dans un dossier (trois niveaux au plus), ou une liste vide s'il en manque."""
+    if modele == RAPIDE:
+        return []
     if modele == PETIT:
         for niveau in ("", "*/", "*/*/", "*/*/*/"):
             for p in pathlib.Path(dossier).glob(niveau + "Inkling-2-Mini-%s.strata" % modele):
@@ -240,6 +250,9 @@ def reglages_de_depart(m, ram_modele):
     r = dict(R.lire(), famille=IAS[m]["famille"], modele=m, brouillon="auto" if accelerateur_present() else "off")
     if m == LEGER:
         r.update(experts="auto", alerte_ram=max(10, min(60, round(ram_modele) + 3)))
+    elif m == RAPIDE:
+        # Six extraits au plus : au-delà, ils rempliraient à eux seuls la mémoire de la conversation.
+        r.update(contexte="8k", extraits=6, experts="auto", alerte_ram=4)
     elif m == PETIT:
         # DFlash2 imposé : en automatique, Strata mesure d'abord son intérêt pendant plusieurs minutes. Il le donne 4 fois plus rapide sur petite carte.
         r.update(experts="auto", contexte="32k", brouillon="dflash2", alerte_ram=9)
@@ -399,7 +412,7 @@ class Fenetre:
         """Moteur d'abord : s'il ne convient pas à la carte, inutile de télécharger l'IA."""
         m = s.modeles[s.choix.get()]["modele"]
         s.suite = [*avant, lambda: R.telecharger(IAS[m]["famille"], m, R.LOCAL.upper())]
-        if m != PETIT:  # la petite IA vient avec son moteur et son accélérateur
+        if m not in (PETIT, RAPIDE):  # la petite IA vient avec son moteur et son accélérateur
             s.suite.insert(0, lambda: R.lancer("Moteur", installer_moteur))
             s.suite.append(lambda: R.lancer("Accélérateur", lambda: installer_accelerateur(m)))
         s.occupe, s.mesures = True, []
@@ -435,6 +448,9 @@ class Fenetre:
 
     def depuis_disque(s):
         if not s.pret():
+            return
+        if s.choix.get() == RAPIDE:
+            s.message("Cette IA se télécharge seulement : cliquez sur « Télécharger l'IA ».", "attention")
             return
         d = filedialog.askdirectory(parent=s.r, title="Dossier qui contient les fichiers de l'IA")
         if not d:

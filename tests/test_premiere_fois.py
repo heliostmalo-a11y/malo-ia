@@ -17,7 +17,7 @@ def niveaux(**k):
     return [n for n, _ in P.controler(**dict(v, **k))]
 
 
-@pytest.mark.parametrize("ram, vram, attendu", [(61.6, 15.9, P.COMPLET), (31.8, 15.9, P.LEGER), (61.6, 8, P.LEGER), (15.8, 24, P.PETIT), (61.6, 6, P.PETIT), (15.2, 6, P.PETIT), (7.8, 6, None), (15.8, 4, None)])
+@pytest.mark.parametrize("ram, vram, attendu", [(61.6, 15.9, P.COMPLET), (31.8, 15.9, P.LEGER), (61.6, 8, P.LEGER), (15.8, 24, P.PETIT), (61.6, 6, P.RAPIDE), (15.2, 6, P.RAPIDE), (7.8, 6, None), (15.8, 4, None)])
 def test_modele_conseille(ram, vram, attendu):
     assert P.modele_conseille(ram, vram) == attendu
 
@@ -97,7 +97,7 @@ def test_accelerateur_facultatif(tmp_path, monkeypatch):
 def test_petite_ia_proposee_et_reglee(tmp_path, monkeypatch):
     portable = {"nom": "RTX 4050 Laptop GPU", "total": 6141 * 2**20}
     assert niveaux(ram=15.7, carte=portable) == ["ok", "ok", "attention"]
-    assert P.modeles_possibles(61.6, 15.9) == [P.COMPLET, P.LEGER, P.PETIT] and P.modeles_possibles(15.7, 6) == [P.PETIT]
+    assert P.modeles_possibles(61.6, 15.9) == [P.COMPLET, P.LEGER, P.RAPIDE, P.PETIT] and P.modeles_possibles(15.7, 6) == [P.RAPIDE, P.PETIT]
     monkeypatch.setattr(P.config, "BASE", tmp_path)
     monkeypatch.setattr(R, "FICHIER", tmp_path / "reglages.json")
     r = P.reglages_de_depart(P.PETIT, 0)

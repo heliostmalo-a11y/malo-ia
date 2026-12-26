@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 - non publiée
+
+- PC modestes : une petite IA rapide (Qwen3-VL 4B) tient entièrement sur une carte de 6 Go. Elle lit les images et cherche sur Internet. Vitesse à mesurer sur un portable.
+- Elle utilise Ollama, dans un serveur séparé : un Ollama déjà installé garde ses modèles et ses réglages.
+- Sa mémoire de conversation est courte (environ 12 pages) : un message prévient quand le début n'est plus relu ou quand une réponse est coupée.
+- La commande `malo` ne fonctionne pas avec cette petite IA.
+
 ## 0.4.2 - non publiée
 
 - Petite IA : la répartition entre carte graphique et mémoire est refaite à chaque démarrage. Avant, une mémoire trop juste pendant l'installation pouvait faire lire l'IA sur le disque ensuite, même avec de la mémoire libre. Gain de vitesse à mesurer.

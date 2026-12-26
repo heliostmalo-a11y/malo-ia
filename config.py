@@ -19,7 +19,8 @@ DEFAUT = {
     # Affiche le bouton de recherche Internet, éteint à chaque ouverture.
     "internet": {"propose": True},
     # Arrête Ollama pendant l'usage pour libérer la carte graphique, puis le relance.
-    "ollama": {"suspendre": False, "programme": ""},
+    # « modele » est l'IA de la petite version rapide ; « modeles », le dossier où elle est rangée (vide : celui de Malo-IA).
+    "ollama": {"suspendre": False, "programme": "", "modele": "qwen3-vl:4b-instruct", "modeles": ""},
     # Plage pendant laquelle la carte graphique est promise à un autre programme.
     "nuit": {"actif": False, "debut": "21:45", "fin": "07:00", "rappel": "21:55", "limite": "22:00", "usage": "un autre programme"},
 }

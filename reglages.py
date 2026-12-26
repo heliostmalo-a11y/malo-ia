@@ -124,7 +124,7 @@ def valider(n):
         raise Refus("Modèle inconnu.")
     if not m["installe"]:
         raise Refus("Ce modèle n'est pas encore téléchargé.")
-    if r["contexte"] not in ("16k", "32k", "64k", "128k", "256k"):
+    if r["contexte"] not in ("8k", "16k", "32k", "64k", "128k", "256k"):
         raise Refus("Longueur de mémoire inconnue.")
     if m["contextes"] and int(r["contexte"][:-1]) * 1024 not in m["contextes"]:
         raise Refus("Ce modèle ne propose pas cette longueur de conversation.")
@@ -239,7 +239,9 @@ def catalogue(refaire=False):
         t = CATA.with_suffix(".tmp")
         t.write_text(s[-1][2:], encoding="utf-8")
         os.replace(t, CATA)
-    return json.loads(CATA.read_text(encoding="utf-8"))
+    import moteur_ollama  # ce module a besoin de celui-ci
+
+    return [*json.loads(CATA.read_text(encoding="utf-8")), moteur_ollama.fiche()]
 
 
 def fiche(f, m):
@@ -367,7 +369,8 @@ def autres():
             for q in psutil.process_iter(["name"]):
                 if (q.info["name"] or "").lower() == "ollama.exe":
                     try:
-                        o = q.environ().get("OLLAMA_MODELS") or o
+                        v = q.environ().get("OLLAMA_MODELS")
+                        o = v if v and BASE not in pathlib.Path(v).parents else o  # pas le nôtre
                     except psutil.Error:
                         pass
         for d, n in (
@@ -630,6 +633,12 @@ def telecharger(f, m, l):
     besoin = x["telechargement"] * 1e9 * (1.75 if f in FLASH else 1.6)
     if d["libre"] < besoin + d["marge"]:
         raise Refus("Pas assez de place sur %s: : prévoir environ %.0f Go." % (l, besoin / 1e9))
+    if f == "ollama":
+        import moteur_ollama
+
+        if l != LOCAL:
+            raise Refus("Cette IA se range seulement sur le disque de Malo-IA (%s:)." % LOCAL)
+        return lancer("Téléchargement de la petite IA rapide", moteur_ollama.installer)
 
     def go():
         q = pathlib.PureWindowsPath(x["dossier"]).parts[len(BASE.parts) :]

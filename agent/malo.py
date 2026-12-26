@@ -127,6 +127,13 @@ def contexte_actuel():
         return 65536
 
 
+def famille_actuelle():
+    try:
+        return json.loads((config.BASE / "etat" / "reglages.json").read_text(encoding="utf-8"))["famille"]
+    except (OSError, ValueError, KeyError):
+        return ""
+
+
 def trouver_claude():
     # Juste après son installation, Claude Code n'est pas toujours dans le PATH.
     seul = pathlib.Path.home() / ".local" / "bin" / "claude.exe"
@@ -139,6 +146,10 @@ def main():
         print("Placez-vous d'abord dans le dossier de travail, par exemple :  cd D:\\MonProjet")
         print("Lancé ici, l'agent aurait accès à tout le disque ou à tout votre dossier personnel.")
         return 2
+    if famille_actuelle() == "ollama":
+        print("La commande malo ne marche pas avec la petite IA rapide : sa mémoire de conversation est trop courte pour cet usage.")
+        print("Pour l'utiliser, choisissez une autre IA dans l'onglet Réglages de Malo-IA.")
+        return 5
     claude = trouver_claude()
     if not claude:
         print("Il manque Claude Code, le logiciel gratuit qui sert d'agent. Aucun compte n'est nécessaire avec l'IA locale.")

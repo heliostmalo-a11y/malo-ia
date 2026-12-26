@@ -208,7 +208,7 @@ ATTENTE = (
 ).encode()
 MARQUE = ('<span class="st-header__brand"><img src="logo.svg" width="28" height="28" alt=""><span>' + NOM_HTML + "</span></span>").encode()
 APROPOS = (
-    """<div class="st-card" style="order:99"><h2 class="card-title">%s</h2><p>Fenêtre, choix des dossiers et réglages : projet %s.</p><p class="muted">Moteur : <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata</a>, © 2026 Niko1221 and the Strata contributors, licence MIT. Les modèles gardent la licence de leurs auteurs.</p></div>"""
+    """<div class="st-card" style="order:99"><h2 class="card-title">%s</h2><p>Fenêtre, choix des dossiers et réglages : projet %s.</p><p class="muted">Moteur : <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata</a>, © 2026 Niko1221 and the Strata contributors, licence MIT. La petite IA rapide utilise <a href="https://github.com/ollama/ollama" target="_blank" rel="noopener noreferrer">Ollama</a>, © Ollama, licence MIT. Les modèles gardent la licence de leurs auteurs.</p></div>"""
     % (NOM_HTML, NOM_HTML)
 ).encode()
 

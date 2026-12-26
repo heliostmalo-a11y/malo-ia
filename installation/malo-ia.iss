@@ -7,7 +7,7 @@
 #endif
 
 ; Créés par Malo-IA et Strata après l'installation.
-#define Donnees "models|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
+#define Donnees "models|ollama|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
 #define Conversations "fenetre|agent"
 
 [Setup]
@@ -41,7 +41,7 @@ AppMutex=Malo_IA
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
-fr.SelectDirLabel3=Choisissez un disque rapide (SSD NVMe) avec 25 à 135 Go libres selon l'IA : elle sera téléchargée au même endroit.
+fr.SelectDirLabel3=Choisissez un disque rapide (SSD NVMe) avec 15 à 135 Go libres selon l'IA : elle sera téléchargée au même endroit.
 
 [InstallDelete]
 ; Mise à jour : repartir de programmes propres. L'IA, les réglages et les conversations ne sont pas ici.
@@ -198,8 +198,8 @@ begin
     ReglerPath(False);
   if Etape <> usPostUninstall then
     Exit;
-  if DirExists(ExpandConstant('{app}\models')) then
-    if Demander('Supprimer aussi l''IA téléchargée (12 à 80 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation. Une copie rangée sur un autre disque ne sera pas supprimée.') then
+  if DirExists(ExpandConstant('{app}\models')) or DirExists(ExpandConstant('{app}\ollama')) then
+    if Demander('Supprimer aussi l''IA téléchargée (3 à 80 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation. Une copie rangée sur un autre disque ne sera pas supprimée.') then
       Effacer('{#Donnees}');
   if DirExists(ExpandConstant('{app}\fenetre')) or DirExists(ExpandConstant('{app}\agent')) then
     if Demander('Supprimer aussi vos conversations ? Cette suppression est définitive.') then

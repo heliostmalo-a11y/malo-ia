@@ -21,7 +21,7 @@ OLLAMA = C["ollama"]["programme"] or os.path.join(os.environ["LOCALAPPDATA"], r"
 ETAT = L / "ollama_etat.json"
 NW = subprocess.CREATE_NO_WINDOW
 TITRE = config.NOM
-import passerelle, premiere_fois, reglages as R
+import moteur_ollama, passerelle, premiere_fois, reglages as R
 
 # Le moteur range son etat sous LOCALAPPDATA et APPDATA : le garder dans notre dossier, separe de toute autre installation.
 ENV = dict(
@@ -189,8 +189,18 @@ def brancher_internet(regl):
         os.replace(t, p)
 
 
+def arreter_moteur(t=60):
+    """Code de retour de l'arrêt. Les deux moteurs partagent le même port : un seul tourne à la fois."""
+    return 0 if moteur_ollama.arreter() else strata("launch", "--stop", t=t).returncode
+
+
 def demarrer(regl=None):
     regl = regl or R.lire()
+    if regl["famille"] == moteur_ollama.FAMILLE:
+        r = moteur_ollama.demarrer(regl)
+        if r.returncode:
+            log("ollama", r.stderr[-700:])
+        return r
     try:
         brancher_internet(regl)
     except (OSError, ValueError) as e:
@@ -236,7 +246,7 @@ def redemarrer():
 
     def essai(x, texte):
         R.moteur.update(etat="chargement", message="Arrêt du modèle…")
-        strata("launch", "--stop", t=90)
+        arreter_moteur(90)
         time.sleep(2)
         R.placer(x)
         R.moteur.update(message=texte)
@@ -479,8 +489,7 @@ def main():
                     pass
             fenetre.terminate()
         try:
-            r = strata("launch", "--stop", t=60)
-            log("arret", r.returncode)
+            log("arret", arreter_moteur())
         except Exception:
             log(traceback.format_exc())
         if not relancer():
