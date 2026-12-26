@@ -15,6 +15,9 @@ MAXC = 1800
 NOM_HTML = html.escape(config.NOM)
 OBS = "_Obsidian"
 journal = lambda *a: None
+INTERNET = bool(C["internet"]["propose"])
+MARQUE_DOSSIER = "Principaux extraits fournis à l'IA : "
+questions_dossier = set()  # empreintes des questions posées sur un dossier, pour ne jamais y mêler Internet
 VIDES = set(
     "le la les un une des du de d l et ou a au aux en dans sur pour par avec est sont que qui quoi quel quelle quels quelles ce cette ces il elle on nous vous je tu faut il y ne pas plus se sa son ses leur donne liste combien comment dossier cctp prevu prevus demande demandes demandee".split()
 )
@@ -124,16 +127,43 @@ def ref(x):
     return pathlib.PureWindowsPath(x[0]).name + (", p. %s" % x[1] if x[1] else ", feuille %s" % x[2] if x[2] else "")
 
 
+def texte_de(m):
+    c = m.get("content")
+    return c if isinstance(c, str) else " ".join(p.get("text") or "" for p in c or [] if isinstance(p, dict))
+
+
+def empreinte(t):
+    return hashlib.sha256(t.strip().encode()).hexdigest()
+
+
+def conversation_dossier(corps):
+    for m in corps.get("messages") or []:
+        t = texte_de(m)
+        if MARQUE_DOSSIER in t or (m.get("role") == "user" and empreinte(t) in questions_dossier):
+            return True
+    return False
+
+
+def filtrer_internet(corps, demande, dossier):
+    """Retire la recherche Internet de la demande sauf si elle est permise. Renvoie le texte à afficher si elle est bloquée."""
+    if not corps.get("strata_mcp"):
+        return ""
+    if INTERNET and demande and not dossier and not conversation_dossier(corps):
+        return ""
+    corps.pop("strata_mcp")
+    if INTERNET and demande and not dossier:
+        return "Internet coupé : cette conversation contient des extraits d'un dossier. Ouvrez une nouvelle conversation pour chercher sur Internet."
+    return ""
+
+
 def enrichir(corps, nom):
     ms = corps.get("messages") or []
     u = [m for m in ms if m.get("role") == "user"]
     if not u:
         return []
 
-    def txt(m):
-        c = m.get("content")
-        return c if isinstance(c, str) else " ".join(p.get("text", "") for p in c or [] if isinstance(p, dict))
-
+    txt = texte_de
+    questions_dossier.add(empreinte(txt(u[-1])))
     q = txt(u[-1])[:800]
     if len(q) < 70 and len(u) > 1:
         q = txt(u[-2])[:400] + " " + q
@@ -155,13 +185,15 @@ def enrichir(corps, nom):
     return s
 
 
-JS = r"""(()=>{const K="ia.dossier";const f0=window.fetch;
-window.fetch=function(u,o){try{const s=String(u&&u.url||u);if(/v1\/chat\/completions$/.test(s)&&o&&o.body){const d=localStorage.getItem(K)||"";if(d){const h=new Headers(o.headers||{});h.set("X-Dossier",encodeURIComponent(d));o=Object.assign({},o,{headers:h});}}}catch(e){}return f0.call(this,u,o);};
-async function init(){const h=document.getElementById("sampling-btn");if(!h)return setTimeout(init,300);let L=[];try{L=(await(await f0("dossiers",{cache:"no-store"})).json()).dossiers}catch(e){return}if(!L.length)return;
+JS = r"""(()=>{const K="ia.dossier";const f0=window.fetch;let net=false;const PROPOSE=/*INTERNET*/false;
+window.fetch=function(u,o){try{const s=String(u&&u.url||u);if(/v1\/chat\/completions$/.test(s)&&o&&o.body){const d=localStorage.getItem(K)||"";if(d||net){const h=new Headers(o.headers||{});if(d)h.set("X-Dossier",encodeURIComponent(d));else h.set("X-Internet","1");o=Object.assign({},o,{headers:h});}}}catch(e){}return f0.call(this,u,o);};
+async function init(){const h=document.getElementById("sampling-btn");if(!h)return setTimeout(init,300);let b=null;const majNet=()=>{if(!b)return;const d=!!localStorage.getItem(K);if(d)net=false;b.disabled=d;b.setAttribute("aria-pressed",String(net));b.textContent=net?"Internet : oui":"Internet : non";b.title=d?"Internet reste coupé quand un dossier est choisi":net?"L'IA peut chercher sur Internet. Les mots recherchés sortent du PC. Cliquer pour couper.":"Cliquer pour permettre à l'IA de chercher sur Internet";b.style.borderColor=net?"#d97706":"#cfd4da";b.style.fontWeight=net?"600":"400";b.style.opacity=d?".5":"1"};
+if(PROPOSE){b=document.createElement("button");b.type="button";b.id="ia-internet";b.style.cssText="height:34px;border-radius:8px;border:1px solid #cfd4da;padding:0 10px;font:inherit;font-size:13px;background:transparent;color:inherit;cursor:pointer;white-space:nowrap";b.onclick=()=>{net=!net;majNet()};h.after(b);majNet()}
+let L=[];try{L=(await(await f0("dossiers",{cache:"no-store"})).json()).dossiers}catch(e){return}if(!L.length)return;
 const s=document.createElement("select");s.id="ia-dossier";s.title="Dossier interrogé par l'IA";s.setAttribute("aria-label","Dossier");s.style.cssText="max-width:230px;height:34px;border-radius:8px;border:1px solid #cfd4da;padding:0 8px;font:inherit;font-size:13px;background:transparent;color:inherit";
 const add=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;o.style.color="#111";s.append(o)};add("","Sans dossier");for(const n of L)add(n,n==="_Obsidian"?"Mes notes Obsidian":n);
-const c=localStorage.getItem(K)||"";s.value=L.includes(c)?c:"";const maj=()=>{s.style.borderColor=s.value?"#0ab887":"#cfd4da";s.style.fontWeight=s.value?"600":"400"};localStorage.setItem(K,s.value);maj();
-s.onchange=()=>{localStorage.setItem(K,s.value);maj()};h.after(s);}
+const c=localStorage.getItem(K)||"";s.value=L.includes(c)?c:"";const maj=()=>{s.style.borderColor=s.value?"#0ab887":"#cfd4da";s.style.fontWeight=s.value?"600":"400"};localStorage.setItem(K,s.value);maj();majNet();
+s.onchange=()=>{localStorage.setItem(K,s.value);maj();majNet()};h.after(s);}
 document.readyState==="loading"?addEventListener("DOMContentLoaded",init):init();})();"""
 ONGLET = (
     b'<button class="st-tab" role="tab" id="tab-btn-reglages" aria-controls="view-reglages" aria-selected="false" data-tab="reglages"><svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-settings"/></svg><span>'
@@ -246,7 +278,9 @@ class H(BaseHTTPRequestHandler):
                     L.append(OBS)
                 return s.envoyer(200, json.dumps({"dossiers": L}, ensure_ascii=False).encode())
             if s.command == "GET" and ch == "/dossier.js":
-                return s.envoyer(200, JS.encode(), "text/javascript; charset=utf-8")
+                return s.envoyer(
+                    200, JS.replace("/*INTERNET*/false", "true" if INTERNET else "false").encode(), "text/javascript; charset=utf-8"
+                )
             if s.command == "GET" and ch == "/logo.svg":
                 return s.envoyer(200, (config.APP / "logo.svg").read_bytes(), "image/svg+xml")
             if s.command == "GET" and ch in ("/reglages.js", "/reglages.css"):
@@ -263,19 +297,25 @@ class H(BaseHTTPRequestHandler):
             if n > 80_000_000:
                 return s.envoyer(413, b'{"error":"trop gros"}')
             corps = s.rfile.read(n) if n else None
-            src = []
+            pied = ""
             dos = urllib.parse.unquote(s.headers.get("X-Dossier") or "")
             if ch == "/v1/chat/completions" and dos and nom_valide(dos):
                 j = json.loads(corps)
                 t = time.time()
+                filtrer_internet(j, False, dos)
                 src = enrichir(j, dos)
+                pied = MARQUE_DOSSIER + " ; ".join(src[:6]) if src else ""
                 j["reasoning_effort"] = "none" if j.get("reasoning_effort") == "none" else R.lire()["reflexion"]
                 corps = json.dumps(j, ensure_ascii=False).encode()
                 journal("recherche", len(src), "sources", "%.1f s" % (time.time() - t))
+            elif corps and b'"strata_mcp"' in corps:
+                j = json.loads(corps)
+                pied = filtrer_internet(j, s.headers.get("X-Internet") == "1", dos)
+                corps = json.dumps(j, ensure_ascii=False).encode()
             h = {
                 k: v
                 for k, v in s.headers.items()
-                if k.lower() not in ("host", "content-length", "connection", "accept-encoding", "origin", "referer", "x-dossier")
+                if k.lower() not in ("host", "content-length", "connection", "accept-encoding", "origin", "referer", "x-dossier", "x-internet")
             }
             h["Host"] = "127.0.0.1:%d" % MOTEUR
             if corps is not None:
@@ -302,7 +342,7 @@ class H(BaseHTTPRequestHandler):
                 return
             flux = "event-stream" in (r.getheader("Content-Type") or "")
             if flux:
-                fait = not src
+                fait = not pied
                 while True:
                     l = r.readline()
                     if not l:
@@ -315,7 +355,7 @@ class H(BaseHTTPRequestHandler):
                                 x["choices"] = [
                                     {
                                         "index": 0,
-                                        "delta": {"content": "\n\n---\n*Principaux extraits fournis à l'IA : " + " ; ".join(src[:6]) + "*"},
+                                        "delta": {"content": "\n\n---\n*" + pied + "*"},
                                         "finish_reason": None,
                                     }
                                 ]
