@@ -13,6 +13,7 @@ Malo-IA ouvre une fenêtre de discussion en français avec une grande IA install
 - Une seule icône : l'IA se charge à l'ouverture, la mémoire est libérée à la fermeture.
 - Un onglet **Réglages** en français : choix du modèle, du disque, de la mémoire et de la longueur de texte.
 - Si l'IA ne démarre pas, retour automatique aux réglages précédents.
+- En option, la lecture d'images : photo ou capture jointe avec le trombone (réglage « Lecture des images », environ 6 secondes par image sur le PC utilisé).
 - En option, des questions sur un **dossier de documents**, avec les sources citées. Le service de recherche n'est pas fourni.
 - En option, la mise en pause d'Ollama pendant l'usage.
 
