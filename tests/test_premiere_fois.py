@@ -109,6 +109,17 @@ def test_petite_ia_proposee_et_reglee(tmp_path, monkeypatch):
     assert [p.name for p in P.fichiers_du_modele(tmp_path, P.PETIT)] == ["Inkling-2-Mini-SQ-10.strata"]
 
 
+def test_repartition_de_la_petite_ia_refaite_a_chaque_demarrage():
+    r = dict(R.DEFAUT, famille="inkling-2-mini", modele="SQ-10", contexte="32k", avance="")
+    assert R.part_memoire(r, 9.1) == ["--set", "ssd-experts=off", "--set", "vram-experts-gb=off", "--set", "ram-experts-gb=7.20"]
+    assert R.part_memoire(dict(r, contexte="16k"), 9.1)[-1] == "ram-experts-gb=7.45"
+    # Mémoire presque pleine : le moteur choisit seul, sans jamais recevoir zéro (il lirait alors tout sur le disque).
+    assert R.part_memoire(r, 2.5)[-1] == "ram-experts-gb=off"
+    # Un choix fait dans les réglages avancés reste prioritaire, et les autres IA ne changent pas.
+    assert R.part_memoire(dict(r, avance="ram-experts-gb=5"), 9.1) == ["--set", "ssd-experts=off", "--set", "vram-experts-gb=off"]
+    assert R.part_memoire(dict(r, famille="unsloth"), 9.1) == []
+
+
 VIEUX = dict(CARTE, pilote="566.14")
 SANS_MOTEUR = "the engine for Inkling-2-Mini could not be installed The update feed has no engine for Inkling-2-Mini for this computer."
 

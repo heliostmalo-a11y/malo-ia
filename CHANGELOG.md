@@ -2,6 +2,7 @@
 
 ## 0.4.2 - non publiée
 
+- Petite IA : la répartition entre carte graphique et mémoire est refaite à chaque démarrage. Avant, une mémoire trop juste pendant l'installation pouvait faire lire l'IA sur le disque ensuite, même avec de la mémoire libre. Gain de vitesse à mesurer.
 - Installation : la barre avance aussi pendant le téléchargement du moteur, puis son essai est annoncé.
 
 ## 0.4.1 - 2026-12-26 (version d'essai)

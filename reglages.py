@@ -193,6 +193,26 @@ def arguments(r, port):
     return a
 
 
+# Petite IA (Inkling) : ce que l'installation de Strata a pu enregistrer, et que part_memoire recalcule à chaque démarrage.
+PETITE_IA = "inkling-2-mini"
+PETITE_IA_MARGE_GIO = 1.4  # laissé à Windows, comme le calcul de Strata
+OCTETS_PAR_MOT_RETENU = 16384
+
+
+def part_memoire(r, libre_gio):
+    """Réglages de répartition de la petite IA, d'après la mémoire libre maintenant.
+
+    L'installation fige la répartition selon la mémoire libre à ce moment-là. Si elle était juste, elle ajoute « ssd-experts » :
+    le moteur n'utilise alors plus la mémoire et relit le disque à chaque mot, même quand la mémoire est libre."""
+    if r["famille"] != PETITE_IA:
+        return []
+    conversation = int(r["contexte"].rstrip("k")) * 1024 * OCTETS_PAR_MOT_RETENU / 2**30
+    part = libre_gio - PETITE_IA_MARGE_GIO - conversation  # un plafond : le moteur ne prend que le nécessaire
+    voulus = {"ssd-experts": "off", "vram-experts-gb": "off", "ram-experts-gb": "%.2f" % part if part >= 1 else "off"}
+    choisis = {ligne.split("=")[0].lower() for ligne in lignes_avance(r["avance"])}
+    return [x for k, v in voulus.items() if k not in choisis for x in ("--set", "%s=%s" % (k, v))]
+
+
 def change_moteur(a, b):
     return any(a.get(k) != b.get(k) for k in MOTEUR_CLES)
 
