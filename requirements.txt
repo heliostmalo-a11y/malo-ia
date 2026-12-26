@@ -1,0 +1,2 @@
+psutil
+pywebview>=6.2

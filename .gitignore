@@ -1,0 +1,8 @@
+__pycache__/
+*.log
+*.tmp
+.pytest_cache/
+.ruff_cache/
+config.json
+reglages.json
+catalogue.json

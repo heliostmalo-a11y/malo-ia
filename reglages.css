@@ -1,0 +1,30 @@
+.rg{max-width:1120px;width:100%;margin:0 auto;padding:24px 20px 110px;display:flex;flex-direction:column;gap:18px}
+.rg h1{font-size:24px;margin:0;font-weight:600}.rg h2{font-size:16px;margin:0 0 4px;font-weight:600}
+.rg p{margin:0;font-size:14px;line-height:1.5;color:var(--st-ink-muted)}
+.rg-tete{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.rg-schema{position:relative;display:grid;grid-template-columns:minmax(0,1.35fr) 90px minmax(0,1fr);margin-top:16px}
+.rg-schema svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.rg-schema path{fill:none;stroke-width:2.5;stroke:var(--st-accent)}.rg-schema path.lecture{stroke:var(--st-info);stroke-dasharray:7 6}
+.rg-disques{display:flex;flex-direction:column;gap:8px}.rg-ps{display:grid;gap:6px}.rg [hidden]{display:none}
+.rg-disque{border:1px solid var(--st-line);border-radius:12px;padding:10px 12px;background:var(--st-surface);display:flex;flex-direction:column;gap:7px;min-width:0}
+.rg-disque.cible{border-color:var(--st-accent);box-shadow:0 0 0 3px var(--st-accent-tint)}.rg-disque.non{opacity:.6}
+.rg-disque b{font-size:15px;font-weight:600}.rg-l{display:flex;justify-content:space-between;gap:8px;align-items:baseline;min-width:0}
+.rg small{font-size:12.5px;color:var(--st-ink-muted)}.rg .bord{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rg-jauge{height:7px;border-radius:9px;background:var(--st-surface-2);overflow:hidden;display:flex}.rg-jauge i{display:block;height:100%;background:var(--st-ink-muted);opacity:.45}.rg-jauge i.ia{background:var(--st-accent);opacity:1}
+.rg-piece{border-radius:9px;padding:6px 10px;font-size:13px;cursor:grab;background:var(--st-accent-tint);color:var(--st-accent-text);border:1px solid transparent;display:flex;justify-content:space-between;gap:8px;user-select:none}
+.rg-piece.lecture{background:var(--st-info-tint);color:var(--st-info-text)}.rg-piece.futur{border:1px dashed currentColor}
+.rg-copie{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12.5px;color:var(--st-ink-muted);border:1px dashed var(--st-line);border-radius:9px;padding:6px 8px}
+.rg-lien{border:0;background:none;padding:4px;font:500 12.5px var(--st-font);color:var(--st-ink-soft);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.rg-lien.rouge{color:var(--st-danger-text)}
+.rg-mem{grid-column:3;display:flex;flex-direction:column;gap:14px;justify-content:center}
+.rg-boite{border:1px solid var(--st-line);border-radius:12px;padding:14px;background:var(--st-surface);display:flex;flex-direction:column;gap:8px}
+.rg-choix{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px 20px;margin-top:14px}
+.rg-choix label{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--st-ink-soft);min-width:0}.rg-choix .st-input{width:100%}
+.rg-modeles{display:flex;flex-direction:column;margin-top:12px;max-height:430px;overflow:auto;border:1px solid var(--st-line-soft);border-radius:12px}
+.rg-m{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--st-line-soft);font-size:14px}
+.rg-m:last-child{border:0}.rg-m.actif{background:var(--st-accent-tint)}.rg-m .st-btn{height:34px}.rg-m input{margin:0;width:17px;height:17px;accent-color:var(--st-accent)}
+.rg details summary{cursor:pointer;font-size:14px;font-weight:550;padding:4px 0}.rg textarea{height:92px;padding:10px 14px;font-family:var(--st-font-mono);resize:vertical}
+.rg-pied{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:12px;background:var(--st-surface);border:1px solid var(--st-line);border-radius:14px;box-shadow:var(--st-sh-pop);padding:12px 16px;flex-wrap:wrap}
+.rg-pied>div{flex:1;min-width:220px;font-size:14px}.rg-pied .st-progress{margin-top:7px}.rg-err{color:var(--st-danger-text)}
+@media(max-width:860px){.rg-schema{grid-template-columns:1fr;gap:14px}.rg-schema svg{display:none}.rg-mem{grid-column:1}}
+.rg-l>:last-child,.rg-piece>:last-child,.rg-lien{white-space:nowrap;flex:none}.rg small{white-space:pre-wrap}.rg-m small,.rg-boite small{white-space:normal}

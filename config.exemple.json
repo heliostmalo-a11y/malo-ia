@@ -1,0 +1,24 @@
+{
+ "nom": "Malo-IA",
+ "dossier": "",
+ "dossier_autres_disques": "Malo-IA-modeles",
+ "port_moteur": 8791,
+ "port_page": 8792,
+ "rag": {
+  "actif": false,
+  "service": "http://127.0.0.1:8790",
+  "racine": ""
+ },
+ "ollama": {
+  "suspendre": false,
+  "programme": ""
+ },
+ "nuit": {
+  "actif": false,
+  "debut": "21:45",
+  "fin": "07:00",
+  "rappel": "21:55",
+  "limite": "22:00",
+  "usage": "un autre programme"
+ }
+}
