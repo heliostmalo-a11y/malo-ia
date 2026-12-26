@@ -4,6 +4,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import pannes  # noqa: E402
 import premiere_fois as P  # noqa: E402
 import reglages as R  # noqa: E402
 
@@ -108,13 +109,41 @@ def test_petite_ia_proposee_et_reglee(tmp_path, monkeypatch):
     assert [p.name for p in P.fichiers_du_modele(tmp_path, P.PETIT)] == ["Inkling-2-Mini-SQ-10.strata"]
 
 
-def test_pilote_trop_ancien_signale():
+VIEUX = dict(CARTE, pilote="566.14")
+SANS_MOTEUR = "the engine for Inkling-2-Mini could not be installed The update feed has no engine for Inkling-2-Mini for this computer."
+
+
+@pytest.mark.parametrize("version, ancien", [("552.44", True), ("576.01", True), ("576.02", False), ("580.65", False), ("617.42", False), (None, False), ("", False)])
+def test_pilote_ancien(version, ancien):
+    assert pannes.pilote_ancien(version) == ancien
+
+
+def test_pilote_ancien_arrete_et_explique():
     assert niveaux(carte=dict(CARTE, pilote="617.42")) == ["ok", "ok"]
-    textes = [t for _, t in P.controler(pathlib.Path("D:/Malo-IA"), 61.6, dict(CARTE, pilote="566.14"), DISQUE, True)]
-    assert any("566.14" in t and "580.65" in t for t in textes)
+    c = P.controler(pathlib.Path("D:/Malo-IA"), 61.6, VIEUX, DISQUE, True)
+    texte = next(t for n, t in c if n == "bloquant")
+    assert "566.14" in texte and "576.02" in texte and "Pourquoi :" in texte and "Que faire :" in texte
 
 
-def test_raison_de_l_echec_affichee():
-    r = R.raison({"message": "the engine for X could not be installed", "hint": "a needs NVIDIA driver 580.65 or newer, this PC has 566.14. Nothing was downloaded."})
-    assert "580.65" in r and "566.14" in r and "nvidia.com" in r
-    assert "timeout" in R.raison({"message": "the engine for X could not be installed", "hint": "It could not be downloaded: timeout."})
+@pytest.mark.parametrize(
+    "message, carte, attendu",
+    [
+        (SANS_MOTEUR, VIEUX, "Le pilote de la carte NVIDIA est trop ancien"),
+        (SANS_MOTEUR, dict(CARTE, pilote="617.42"), "Il n'existe pas de moteur pour ce PC"),
+        ("x needs NVIDIA driver 580.65 or newer, this PC has 566.14.", VIEUX, "Le pilote de la carte NVIDIA est trop ancien"),
+        ("The engine for X could not be downloaded: timed out.", CARTE, "Le téléchargement a échoué"),
+        ("The engine for X 0.1 was not installed because it did not start correctly (exit 1).", CARTE, "ne démarre pas"),
+        ("this file did not pass the security check, so it was not used", CARTE, "abîmé"),
+        ("not enough free space", CARTE, "place sur le disque"),
+        ("something new", None, "something new"),
+        ("", None, "L'installation de l'IA s'est arrêtée"),
+    ],
+)
+def test_chaque_panne_dit_quoi_faire(message, carte, attendu):
+    r = pannes.expliquer(message, carte)
+    assert attendu in r and "\nPourquoi : " in r and "\nQue faire : " in r
+
+
+def test_detail_sans_nom_d_utilisateur():
+    d = pannes.detail("fichier %s absent" % (pathlib.Path.home() / "x"), VIEUX, 15.7, "SQ-10")
+    assert str(pathlib.Path.home()) not in d and "566.14" in d

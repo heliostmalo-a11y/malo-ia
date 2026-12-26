@@ -14,6 +14,7 @@ from tkinter import filedialog, messagebox, ttk
 import psutil
 
 import config
+import pannes
 import reglages as R
 
 COMPLET, LEGER, PETIT = "IQ3_XXS", "Q2_0", "SQ-10"
@@ -53,9 +54,6 @@ ETAPES = (
 )
 
 
-PILOTE_MINIMAL = [580, 65]
-
-
 def necessaire():
     try:
         return not any(x["installe"] for x in R.catalogue()) and not any(x["installe"] for x in R.catalogue(True))
@@ -92,12 +90,6 @@ def webview2_present():
     return False
 
 
-def pilote_ancien(version):
-    """Vrai si le pilote NVIDIA est plus vieux que celui exigé par le moteur (CUDA 13)."""
-    n = [int(x) for x in str(version or "").split(".") if x.isdigit()]
-    return bool(n) and n < PILOTE_MINIMAL
-
-
 def controler(dossier, ram, carte, disque, webview2):
     """Liste de (niveau, texte). « bloquant » empêche l'installation."""
     c = []
@@ -111,8 +103,8 @@ def controler(dossier, ram, carte, disque, webview2):
     else:
         assez = vram >= IAS[PETIT]["vram"]
         c.append(("ok" if assez else "bloquant", "Carte graphique : %s, %.0f Go%s" % (carte["nom"], vram, "" if assez else " ; il en faut au moins 6")))
-        if pilote_ancien(carte.get("pilote")):
-            c.append(("attention", "Pilote NVIDIA %s, trop ancien : il faut 580.65 ou plus récent. Mettez-le à jour depuis nvidia.com, redémarrez, puis relancez." % carte["pilote"]))
+        if pannes.pilote_ancien(carte.get("pilote")):
+            c.append(("bloquant", pannes.pilote(carte["pilote"])))
     assez = ram >= IAS[PETIT]["ram"]
     c.append(("ok" if assez else "bloquant", "Mémoire du PC : %.0f Go%s" % (ram, "" if assez else " ; il en faut au moins 16")))
     conseil = modele_conseille(ram, vram)
@@ -172,21 +164,21 @@ def strata_suivi(*arguments):
         if j.get("event") == "progress":
             R.tache.update(fait=j.get("done") or j.get("done_bytes") or 0, total=j.get("total") or j.get("total_bytes") or 0)
         elif j.get("message"):
-            dernier = str(j["message"])
-            R.tache.update(detail=dernier[:120], fait=0, total=0)
+            dernier = R.raison(j)
+            R.tache.update(detail=str(j["message"])[:120], fait=0, total=0)
     code = p.wait()
     if R.stop.is_set():
         raise R.Arrete()
     if code:
         R.journal("premiere ouverture", arguments[0], code, dernier[:300])
-        raise R.Refus("Échec : " + dernier[:200])
+        raise R.echec(dernier)
 
 
 def installer_moteur():
     if not moteur_present():
         strata_suivi("update", "--yes", "--no-control")
         if not moteur_present():
-            raise R.Refus("Le moteur Strata n'a pas pu être installé pour cette carte graphique.")
+            raise R.echec("no engine for this computer")
 
 
 def installer_accelerateur(modele):
@@ -334,8 +326,12 @@ class Fenetre:
             s.texte(SIGNES[niveau], 11, COULEURS[niveau], l, True).pack(side="left", anchor="n", padx=(0, 8))
             s.texte(t, 10, parent=l).pack(side="left")
         if any(n == "bloquant" for n, _ in controles) or not modeles:
-            s.message("L'installation ne peut pas continuer sur ce PC pour la raison indiquée en rouge.", "bloquant")
-            s.bouton("Fermer", s.fermer, True)
+            s.message("L'installation est arrêtée : réglez d'abord le point marqué en rouge.", "bloquant")
+            s.vider(s.boutons)
+            s.bouton("Fermer", s.fermer)
+            s.bouton("Vérifier de nouveau", s.reexaminer, True)
+            if any(t.startswith("Le pilote") for _, t in controles):
+                s.bouton_pilote()
             return
         s.modeles = {x["modele"]: x for x in modeles}
         s.choix.set(conseil if conseil in s.modeles else next(iter(s.modeles)))
@@ -360,6 +356,21 @@ class Fenetre:
         lien.bind("<Button-1>", lambda e: webbrowser.open(IAS[s.choix.get()]["licence"][1]))
         lien.pack(side="left", padx=6)
         s.boutons_depart()
+
+    def reexaminer(s):
+        s.vider(s.boutons)
+        s.message("Contrôle du PC…")
+        R.oublier_carte()
+        del s.examen, s.montre
+        threading.Thread(target=s.examiner, daemon=True).start()
+
+    def bouton_pilote(s):
+        s.bouton("Mettre à jour le pilote", lambda: webbrowser.open(pannes.PAGE_PILOTE), True)
+
+    def copier_detail(s):
+        s.r.clipboard_clear()
+        s.r.clipboard_append(pannes.detail(R.derniere_erreur, R.carte(), psutil.virtual_memory().total / 2**30, s.choix.get()))
+        s.copier.config(text="Détail copié")
 
     def montrer_licence(s):
         # Une acceptation vaut pour une seule licence.
@@ -417,6 +428,10 @@ class Fenetre:
         s.activer_choix("normal")
         s.vider(s.boutons)
         s.boutons_depart()
+        if "Pourquoi :" in raison:
+            s.copier = s.bouton("Copier le détail", s.copier_detail)
+        if raison.startswith("Le pilote"):
+            s.bouton_pilote()
 
     def depuis_disque(s):
         if not s.pret():

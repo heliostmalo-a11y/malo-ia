@@ -5,6 +5,7 @@ import json, os, re, time, threading, subprocess, pathlib, hashlib, shutil, ctyp
 from ctypes import wintypes
 import psutil
 import config
+import pannes
 
 BASE = config.BASE
 L = config.ETAT
@@ -15,6 +16,7 @@ LOCAL = BASE.drive[0]
 FLASH = {"qwen", "swift", "coder", "unsloth", "gyro", "nvfp4"}
 NW = subprocess.CREATE_NO_WINDOW
 journal = lambda *a: None
+derniere_erreur = ""
 ENV = {}
 STRATA = ""
 DEFAUT = {
@@ -556,15 +558,15 @@ def appliquer(n):
 
 
 def raison(j):
-    """Cause d'un échec de Strata. Le titre seul ne dit rien : l'explication est dans « hint »."""
-    t = " ".join(str(j.get(k) or "").strip() for k in ("message", "hint")).strip() or str(j.get("text") or j)
-    p = re.search(r"needs NVIDIA driver ([\d.]+) or newer, this PC has ([\d.]+)", t)
-    if p:
-        return "Le pilote NVIDIA est trop ancien (%s) : il faut la version %s ou plus récente. Mettez-le à jour depuis nvidia.com, redémarrez, puis relancez." % (
-            p[2].rstrip("."),
-            p[1].rstrip("."),
-        )
-    return t.replace("Nothing was downloaded for the model. Run this again when the update feed has it.", "").strip()[:500]
+    """Texte complet d'un échec de Strata : l'explication est dans « hint », le titre seul ne dit rien."""
+    return " ".join(str(j.get(k) or "").strip() for k in ("message", "hint")).strip() or str(j.get("text") or j)
+
+
+def echec(texte):
+    global derniere_erreur
+    derniere_erreur = str(texte)
+    journal("echec", derniere_erreur[:1500])
+    return Refus(pannes.expliquer(texte, carte()))
 
 
 def telecharger(f, m, l):
@@ -639,12 +641,11 @@ def telecharger(f, m, l):
                 tache["detail"] = str(j.get("text") or j.get("message") or j.get("title") or "")[:120]
             elif e == "error":
                 err = raison(j)
-                journal("telechargement", json.dumps(j, ensure_ascii=False)[:1500])
         if stop.is_set():
             raise Refus("Téléchargement interrompu. Relance-le pour le terminer.")
         catalogue(True)
         if p.wait() or not fiche(f, m)["installe"]:
-            raise Refus("Téléchargement non terminé. " + err)
+            raise echec(err)
         for c in pieces(fiche(f, m)):
             z = os.path.realpath(logique(c["cle"]))
             if os.path.isjunction(logique(c["cle"])):
@@ -708,6 +709,11 @@ def mesurer(l):
 
 
 _carte = (0, None)
+
+
+def oublier_carte():
+    global _carte
+    _carte = (0, None)
 
 
 def carte():

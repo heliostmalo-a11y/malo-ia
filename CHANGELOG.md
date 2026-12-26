@@ -1,9 +1,9 @@
 # Changelog
 
-## 0.4.1 - non publiée
+## 0.4.1 - 2026-12-26 (version d'essai)
 
-- Installation : le pilote NVIDIA trop ancien est signalé dès le contrôle du PC (580.65 au minimum).
-- Installation : en cas d'échec, la vraie raison est affichée et notée dans le journal.
+- Installation : un pilote NVIDIA trop ancien est détecté avant le téléchargement, avec un bouton pour le mettre à jour.
+- Installation : chaque échec indique ce qui ne va pas, pourquoi et quoi faire. Un bouton copie le détail à envoyer.
 
 ## 0.4.0 - 2026-12-26 (version d'essai)
 
