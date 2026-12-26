@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 - non publiée
+## 0.3.0 - 2026-12-26 (version d'essai)
 
 - PC moins puissants : une petite IA (Inkling-2-Mini, 12 Go) est proposée à partir de 6 Go de carte NVIDIA et 16 Go de mémoire.
 - Seules les IA adaptées au PC sont proposées, chacune avec sa licence.
