@@ -21,7 +21,7 @@ OLLAMA = C["ollama"]["programme"] or os.path.join(os.environ["LOCALAPPDATA"], r"
 ETAT = L / "ollama_etat.json"
 NW = subprocess.CREATE_NO_WINDOW
 TITRE = config.NOM
-import passerelle, reglages as R
+import passerelle, premiere_fois, reglages as R
 
 # Le moteur range son etat sous LOCALAPPDATA et APPDATA : le garder dans notre dossier, separe de toute autre installation.
 ENV = dict(
@@ -336,6 +336,9 @@ def main():
         return
     if port_pris(PORT) or port_pris(passerelle.PORT):
         boite("Une autre version du programme est déjà ouverte. Ferme-la, puis recommence.", 0x30, 15000)
+        return
+    if premiere_fois.necessaire() and not premiere_fois.ouvrir():
+        log("installation non terminee")
         return
     regl = R.lire()
     if (

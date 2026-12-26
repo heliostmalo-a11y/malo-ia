@@ -1,0 +1,375 @@
+"""Première ouverture : contrôle du PC, puis téléchargement de l'IA. Une installation interrompue reprend où elle s'était arrêtée."""
+
+import pathlib
+import re
+import threading
+import time
+import tkinter as tk
+import webbrowser
+import winreg
+from tkinter import filedialog, messagebox, ttk
+
+import psutil
+
+import config
+import reglages as R
+
+FAMILLE = "qwen"
+COMPLET, LEGER = "IQ3_XXS", "Q2_0"
+# Le modèle complet n'a été essayé que sur 64 Go de mémoire et 16 Go de mémoire vidéo. Valeurs en Gio, telles que Windows les donne.
+RAM_COMPLET, VRAM_COMPLET = 58, 15
+RAM_LEGER, VRAM_LEGER = 30, 7
+LICENCE = "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+GO = 1e9
+FOND, TEXTE, DISCRET = "#1e1f22", "#ffffff", "#a8adb4"
+COULEURS = {"ok": "#3ddc97", "attention": "#ffc53d", "bloquant": "#ff6b6b"}
+SIGNES = {"ok": "✓", "attention": "!", "bloquant": "✕"}
+ETAPES = (
+    ("checking", "Vérification du PC"),
+    ("python packages", "Outils du moteur"),
+    ("the strata engine", "Téléchargement du moteur Strata"),
+    ("downloading", "Téléchargement de l'IA"),
+    ("preparing", "Préparation de l'IA pour ce PC (plusieurs minutes)"),
+    ("writing", "Derniers réglages"),
+)
+
+
+def necessaire():
+    try:
+        return not any(x["installe"] for x in R.catalogue()) and not any(x["installe"] for x in R.catalogue(True))
+    except Exception as e:
+        R.journal("premiere ouverture : liste illisible", repr(e)[:200])
+        return False
+
+
+def modele_conseille(ram, vram):
+    """Nom du modèle conseillé pour ce PC, ou None s'il est trop juste. Tailles en Gio."""
+    if ram >= RAM_COMPLET and vram >= VRAM_COMPLET:
+        return COMPLET
+    if ram >= RAM_LEGER and vram >= VRAM_LEGER:
+        return LEGER
+    return None
+
+
+def place_necessaire(modele):
+    return modele["telechargement"] * GO * 1.75
+
+
+def webview2_present():
+    for racine, base in (
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node"),
+        (winreg.HKEY_LOCAL_MACHINE, "SOFTWARE"),
+        (winreg.HKEY_CURRENT_USER, "Software"),
+    ):
+        try:
+            with winreg.OpenKey(racine, base + "\\" + WEBVIEW2) as k:
+                if winreg.QueryValueEx(k, "pv")[0] not in ("", "0.0.0.0"):
+                    return True
+        except OSError:
+            continue
+    return False
+
+
+def controler(dossier, ram, carte, disque, webview2):
+    """Liste de (niveau, texte). « bloquant » empêche l'installation."""
+    c = []
+    if not str(dossier).isascii():
+        c.append(("bloquant", "Le dossier %s contient un accent : le moteur ne le lirait pas. Réinstallez dans un dossier sans accent." % dossier))
+    if not webview2:
+        c.append(("bloquant", "WebView2 est absent. Installez « WebView2 Runtime » depuis le site de Microsoft, puis relancez."))
+    vram = carte["total"] / 2**30 if carte else 0
+    if not carte:
+        c.append(("bloquant", "Aucune carte graphique NVIDIA trouvée. Si vous en avez une, installez son pilote, puis relancez."))
+    else:
+        c.append(("ok" if vram >= VRAM_LEGER else "bloquant", "Carte graphique : %s, %.0f Go" % (carte["nom"], vram)))
+    c.append(("ok" if ram >= RAM_LEGER else "bloquant", "Mémoire du PC : %.0f Go%s" % (ram, "" if ram >= RAM_LEGER else " ; il en faut au moins 32")))
+    conseil = modele_conseille(ram, vram)
+    if conseil == LEGER:
+        c.append(("attention", "Ce PC est plus juste que celui des essais (64 Go, carte de 16 Go) : la version légère est conseillée. Elle n'a pas été essayée."))
+    if not disque or not disque["eligible"]:
+        c.append(("bloquant", "Le disque choisi ne convient pas : il faut un disque interne au format NTFS."))
+    return c
+
+
+def etape_francais(texte):
+    t = str(texte or "")
+    for debut, fr in ETAPES:
+        if t.lower().startswith(debut):
+            return fr
+    if t.lower().startswith("verifying "):
+        return "Vérification de " + t[10:]
+    return t
+
+
+def fichiers_du_modele(dossier, modele):
+    """Les fichiers complets du modèle trouvés dans un dossier (trois niveaux au plus), ou une liste vide s'il en manque."""
+    motif = re.compile(r"(.*%s)-(\d{5})-of-(\d{5})\.gguf$" % re.escape(modele), re.I)
+    series = {}
+    for niveau in ("", "*/", "*/*/", "*/*/*/"):
+        for p in pathlib.Path(dossier).glob(niveau + "*.gguf"):
+            m = motif.match(p.name)
+            if m:
+                series.setdefault((p.parent, m[1], int(m[3])), {})[int(m[2])] = p
+    for (_, _, total), trouves in series.items():
+        if set(trouves) == set(range(1, total + 1)):
+            return [trouves[i] for i in sorted(trouves)]
+    return []
+
+
+def copier_fichiers(sources, cible):
+    # Strata contrôle ensuite l'empreinte de chaque fichier : une copie abîmée est refusée et téléchargée de nouveau.
+    cible = pathlib.Path(cible)
+    cible.mkdir(parents=True, exist_ok=True)
+    R.tache.update(total=sum(p.stat().st_size for p in sources), fait=0)
+    for p in sources:
+        fin = cible / p.name
+        taille = p.stat().st_size
+        if fin.exists() and fin.stat().st_size == taille:
+            R.tache["fait"] += taille
+            continue
+        R.tache["detail"] = "Copie de " + p.name
+        part = cible / (p.name + ".copie")
+        try:
+            with open(p, "rb") as a, open(part, "wb") as b:
+                while bloc := a.read(16 * 2**20):
+                    if R.stop.is_set():
+                        raise R.Arrete()
+                    b.write(bloc)
+                    R.tache["fait"] += len(bloc)
+            part.replace(fin)
+        finally:
+            part.unlink(missing_ok=True)
+
+
+def duree(s):
+    return "%d h %02d" % (s // 3600, s % 3600 // 60) if s >= 3600 else "%d min" % max(1, s // 60)
+
+
+class Fenetre:
+    def __init__(s):
+        s.fini = s.occupe = False
+        s.suite = None
+        s.mesures = []
+        s.r = r = tk.Tk()
+        r.title("Installation de " + config.NOM)
+        r.configure(bg=FOND, padx=28, pady=22)
+        r.resizable(False, False)
+        try:
+            r.iconbitmap(str(config.APP / "malo_ia.ico"))
+        except tk.TclError:
+            pass
+        s.texte("Bienvenue dans " + config.NOM, 18, gras=True).pack(anchor="w")
+        s.texte("Il reste à télécharger l'IA. Vous pouvez interrompre et reprendre plus tard.", 10, DISCRET).pack(anchor="w", pady=(2, 14))
+        s.liste = tk.Frame(r, bg=FOND)
+        s.liste.pack(anchor="w", fill="x")
+        s.choix = tk.StringVar(r)
+        s.zone = tk.Frame(r, bg=FOND)
+        s.zone.pack(anchor="w", fill="x", pady=(12, 0))
+        s.accepte = tk.BooleanVar(r)
+        s.bas = tk.Frame(r, bg=FOND)
+        s.bas.pack(fill="x", pady=(14, 0))
+        s.barre = ttk.Progressbar(s.bas, length=600, maximum=1000)
+        s.info = s.texte("", 10, DISCRET, s.bas)
+        s.boutons = tk.Frame(r, bg=FOND)
+        s.boutons.pack(fill="x", pady=(16, 0))
+        r.protocol("WM_DELETE_WINDOW", s.fermer)
+        s.message("Contrôle du PC…")
+        r.after(100, lambda: threading.Thread(target=s.examiner, daemon=True).start())
+
+    def texte(s, t, taille=10, couleur=TEXTE, parent=None, gras=False):
+        return tk.Label(
+            parent or s.r, text=t, fg=couleur, bg=FOND, justify="left", wraplength=600, font=("Segoe UI", taille, "bold" if gras else "normal")
+        )
+
+    def message(s, t, niveau=None):
+        s.info.config(text=t, fg=COULEURS.get(niveau, DISCRET))
+        s.info.pack(anchor="w", pady=(6, 0))
+
+    def bouton(s, t, f, principal=False):
+        b = tk.Button(
+            s.boutons, text=t, command=f, relief="flat", padx=16, pady=7, font=("Segoe UI", 10, "bold" if principal else "normal"),
+            bg="#ffc53d" if principal else "#33353a", fg="#1a2340" if principal else TEXTE, activebackground="#ffd36b" if principal else "#44464c",
+        )  # fmt: skip
+        b.pack(side="right" if principal else "left", padx=(0, 8))
+        return b
+
+    def vider(s, cadre):
+        for w in cadre.winfo_children():
+            w.destroy()
+
+    # Tkinter n'accepte que son propre fil : les fils de travail déposent ici ce qu'il faut afficher.
+    def examiner(s):
+        try:
+            disque = next((d for d in R.disques(True) if d["lettre"] == R.LOCAL.upper()), None)
+            ram, carte = psutil.virtual_memory().total / 2**30, R.carte()
+            controles = controler(config.BASE, ram, carte, disque, webview2_present())
+            modeles = [x for x in R.catalogue() if x["famille"] == FAMILLE and x["modele"] in (COMPLET, LEGER) and x["dossier"]]
+            s.examen = (controles, modeles, modele_conseille(ram, carte["total"] / 2**30 if carte else 0), disque)
+        except Exception as e:
+            R.journal("controle du PC", repr(e)[:300])
+            s.examen = ([("bloquant", "Le contrôle du PC a échoué : %s" % str(e)[:160])], [], None, None)
+
+    def montrer_examen(s):
+        controles, modeles, conseil, s.disque = s.examen
+        s.info.pack_forget()
+        s.vider(s.liste)
+        for niveau, t in controles:
+            l = tk.Frame(s.liste, bg=FOND)
+            l.pack(anchor="w", pady=2)
+            s.texte(SIGNES[niveau], 11, COULEURS[niveau], l, True).pack(side="left", anchor="n", padx=(0, 8))
+            s.texte(t, 10, parent=l).pack(side="left")
+        if any(n == "bloquant" for n, _ in controles) or not modeles:
+            s.message("L'installation ne peut pas continuer sur ce PC pour la raison indiquée en rouge.", "bloquant")
+            s.bouton("Fermer", s.fermer, True)
+            return
+        s.modeles = {x["modele"]: x for x in modeles}
+        s.choix.set(conseil if conseil in s.modeles else next(iter(s.modeles)))
+        for m, nom in ((COMPLET, "IA complète"), (LEGER, "IA légère, moins précise")):
+            x = s.modeles.get(m)
+            if x:
+                t = "%s : %.0f Go à télécharger, %.0f Go de place%s" % (
+                    nom, x["telechargement"], place_necessaire(x) / GO, " (conseillée)" if m == conseil else "",
+                )  # fmt: skip
+                tk.Radiobutton(
+                    s.zone, text=t, value=m, variable=s.choix, bg=FOND, fg=TEXTE, selectcolor=FOND, activebackground=FOND, activeforeground=TEXTE,
+                    font=("Segoe UI", 10),
+                ).pack(anchor="w")  # fmt: skip
+        s.texte("Place libre sur %s : %.0f Go" % (R.LOCAL.upper(), s.disque["libre"] / GO), 9, DISCRET, s.zone).pack(anchor="w", padx=24)
+        l = tk.Frame(s.zone, bg=FOND)
+        l.pack(anchor="w", pady=(10, 0))
+        tk.Checkbutton(
+            l, text="J'accepte la licence de l'IA (Qwen Community License 1.0).", variable=s.accepte, bg=FOND, fg=TEXTE, selectcolor=FOND,
+            activebackground=FOND, activeforeground=TEXTE, font=("Segoe UI", 10),
+        ).pack(side="left")  # fmt: skip
+        lien = s.texte("La lire", 10, "#7db7ff", l)
+        lien.config(cursor="hand2")
+        lien.bind("<Button-1>", lambda e: webbrowser.open(LICENCE))
+        lien.pack(side="left", padx=6)
+        s.boutons_depart()
+
+    def boutons_depart(s):
+        s.vider(s.boutons)
+        s.bouton("Télécharger l'IA", s.telecharger, True)
+        s.bouton("L'IA est déjà sur un disque…", s.depuis_disque)
+
+    def pret(s):
+        if not s.accepte.get():
+            s.message("Cochez d'abord la case de la licence.", "attention")
+            return False
+        return True
+
+    def telecharger(s):
+        if not s.pret():
+            return
+        x = s.modeles[s.choix.get()]
+        try:
+            R.telecharger(FAMILLE, x["modele"], R.LOCAL.upper())
+        except R.Refus as e:
+            s.message(str(e), "bloquant")
+            return
+        s.suivre(None)
+
+    def depuis_disque(s):
+        if not s.pret():
+            return
+        d = filedialog.askdirectory(parent=s.r, title="Dossier qui contient les fichiers de l'IA")
+        if not d:
+            return
+        x = s.modeles[s.choix.get()]
+        sources = fichiers_du_modele(d, x["modele"])
+        if not sources:
+            s.message("Les fichiers de cette IA (%s) ne sont pas dans ce dossier, ou il en manque." % x["modele"], "bloquant")
+            return
+        if s.disque["libre"] < place_necessaire(x) + s.disque["marge"]:
+            s.message("Pas assez de place sur %s." % R.LOCAL.upper(), "bloquant")
+            return
+        R.lancer("Copie", lambda: copier_fichiers(sources, x["dossier"]))
+        s.suivre(s.telecharger)
+
+    def suivre(s, suite):
+        s.suite, s.occupe, s.mesures = suite, True, []
+        s.vider(s.boutons)
+        for w in s.zone.winfo_children():
+            for v in [w, *w.winfo_children()]:
+                if isinstance(v, (tk.Radiobutton, tk.Checkbutton)):
+                    v.config(state="disabled")
+        s.barre.pack(fill="x")
+        s.bouton("Interrompre", s.interrompre)
+
+    def interrompre(s):
+        R.stop.set()
+        s.message("Arrêt en cours…")
+
+    def rafraichir(s):
+        t = dict(R.tache)
+        if t["etat"] == "cours":
+            if R.stop.is_set():
+                return
+            fait, total = t.get("fait") or 0, t.get("total") or 0
+            ligne = etape_francais(t.get("detail")) or "Préparation…"
+            n = time.time()
+            if s.mesures and (s.mesures[-1][2] != ligne or fait < s.mesures[-1][1]):
+                s.mesures = []
+            s.mesures = [m for m in s.mesures if n - m[0] < 20] + [(n, fait, ligne)]
+            if total and fait:
+                s.barre["value"] = 1000 * fait / total
+                ligne += "\n%.1f Go sur %.1f" % (fait / GO, total / GO)
+                dt, df = n - s.mesures[0][0], fait - s.mesures[0][1]
+                if dt > 4 and df > 0:
+                    ligne += ", %.0f Mo/s, encore %s environ" % (df / dt / 1e6, duree((total - fait) * dt / df))
+            s.message(ligne)
+            return
+        s.occupe = False
+        if t["etat"] == "fini" and s.suite:
+            s.suite()
+        elif t["etat"] == "fini":
+            s.terminer()
+        else:
+            s.message(t.get("detail") or "Installation interrompue.", "attention")
+            s.barre.pack_forget()
+            for w in s.zone.winfo_children():
+                for v in [w, *w.winfo_children()]:
+                    if isinstance(v, (tk.Radiobutton, tk.Checkbutton)):
+                        v.config(state="normal")
+            s.boutons_depart()
+
+    def terminer(s):
+        m = s.choix.get()
+        r = dict(R.lire(), famille=FAMILLE, modele=m)
+        if m == LEGER:
+            r.update(experts="auto", alerte_ram=max(10, min(60, round(s.modeles[m]["ram"]) + 3)))
+        R.ecrire(r)
+        s.fini = True
+        s.barre["value"] = 1000
+        s.vider(s.boutons)
+        s.message("L'IA est installée. La première ouverture prend une à deux minutes.", "ok")
+        s.bouton("Ouvrir " + config.NOM, s.r.quit, True)
+
+    def fermer(s):
+        if s.occupe:
+            if not messagebox.askyesno(config.NOM, "Interrompre l'installation ?\n\nElle reprendra où elle en est à la prochaine ouverture.", parent=s.r):
+                return
+            R.stop.set()
+            fin = time.time() + 15
+            while R.tache["etat"] == "cours" and time.time() < fin:
+                time.sleep(0.2)
+        s.fini = False
+        s.r.quit()
+
+    def battement(s):
+        if hasattr(s, "examen") and not hasattr(s, "montre"):
+            s.montre = True
+            s.montrer_examen()
+        elif s.occupe:
+            s.rafraichir()
+        s.r.after(500, s.battement)
+
+
+def ouvrir():
+    """Vrai si l'IA est installée et que l'utilisateur veut ouvrir le programme."""
+    f = Fenetre()
+    f.battement()
+    f.r.mainloop()
+    f.r.destroy()
+    return f.fini

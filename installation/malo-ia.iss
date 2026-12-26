@@ -1,0 +1,154 @@
+; Installateur de Malo-IA. Se compile avec fabriquer.py, qui prépare le dossier {#Contenu}.
+#ifndef Nom
+  #define Nom "Malo-IA"
+#endif
+#ifndef Ident
+  #define Ident "{{5B0C1B0E-6E0B-4B0B-9D0E-3C6E5F0A7A11}"
+#endif
+
+[Setup]
+AppId={#Ident}
+AppName={#Nom}
+AppVersion={#Version}
+AppPublisher=heliostmalo-a11y
+AppPublisherURL=https://github.com/heliostmalo-a11y/malo-ia
+DefaultDirName={sd}\{#Nom}
+AppendDefaultDirName=yes
+DisableDirPage=no
+DisableProgramGroupPage=yes
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+MinVersion=10.0.22000
+LicenseFile={#Contenu}\LICENCES.txt
+SetupIconFile={#Contenu}\app\malo_ia.ico
+UninstallDisplayIcon={app}\app\malo_ia.ico
+OutputDir={#Sortie}
+OutputBaseFilename={#Nom}-Installation
+Compression=lzma2/max
+SolidCompression=yes
+WizardStyle=modern
+#ifndef Essai
+AppMutex=Malo_IA
+#endif
+
+[Languages]
+Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
+
+[Messages]
+fr.SelectDirLabel3=Choisissez un disque rapide (SSD NVMe) avec environ 135 Go libres : l'IA sera téléchargée au même endroit.
+
+[InstallDelete]
+; Mise à jour : repartir de programmes propres. L'IA, les réglages et les conversations ne sont pas ici.
+Type: filesandordirs; Name: "{app}\python"
+Type: filesandordirs; Name: "{app}\terminal\current"
+
+[Files]
+Source: "{#Contenu}\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+
+[Icons]
+Name: "{autodesktop}\{#Nom}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-X utf8 ""{app}\app\malo_ia.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{app}\app\malo_ia.ico"
+Name: "{autoprograms}\{#Nom}"; Filename: "{app}\python\pythonw.exe"; Parameters: "-X utf8 ""{app}\app\malo_ia.pyw"""; WorkingDir: "{app}\app"; IconFilename: "{app}\app\malo_ia.ico"
+
+[Run]
+Filename: "{app}\python\pythonw.exe"; Parameters: "-X utf8 ""{app}\app\malo_ia.pyw"""; WorkingDir: "{app}\app"; Description: "Continuer : contrôler le PC et télécharger l'IA"; Flags: postinstall nowait skipifsilent
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\python"
+Type: filesandordirs; Name: "{app}\app"
+Type: filesandordirs; Name: "{app}\terminal\current"
+Type: dirifempty; Name: "{app}\terminal"
+Type: dirifempty; Name: "{app}"
+
+[Code]
+function EstAscii(S: String): Boolean;
+var
+  I: Integer;
+begin
+  Result := True;
+  for I := 1 to Length(S) do
+    if Ord(S[I]) > 126 then
+      Result := False;
+end;
+
+function DossierVide(D: String): Boolean;
+var
+  R: TFindRec;
+begin
+  Result := True;
+  if FindFirst(AddBackslash(D) + '*', R) then
+  try
+    repeat
+      if (R.Name <> '.') and (R.Name <> '..') then
+        Result := False;
+    until not FindNext(R);
+  finally
+    FindClose(R);
+  end;
+end;
+
+// Vide si le dossier convient, sinon la raison. L'installateur remplace des sous-dossiers : il ne doit jamais tomber sur ceux d'un autre programme.
+function Probleme(D: String): String;
+begin
+  Result := '';
+  if not EstAscii(D) then
+    Result := 'Le chemin du dossier contient un accent, et le moteur ne sait pas le lire. Choisissez par exemple D:\Malo-IA.'
+  else if Length(RemoveBackslash(D)) < 4 then
+    Result := 'Choisissez un dossier, pas la racine du disque. Par exemple D:\Malo-IA.'
+  else if Length(D) > 60 then
+    Result := 'Le chemin du dossier est trop long. Choisissez par exemple D:\Malo-IA.'
+  else if (Pos(Uppercase(ExpandConstant('{commonpf}')), Uppercase(D)) = 1) or (Pos(Uppercase(ExpandConstant('{commonpf32}')), Uppercase(D)) = 1) then
+    Result := 'Malo-IA range ses réglages dans son dossier, et Windows l''interdit dans « Program Files ». Choisissez par exemple D:\Malo-IA.'
+  else if DirExists(D) and not DossierVide(D) and not (FileExists(AddBackslash(D) + 'unins000.exe') and FileExists(AddBackslash(D) + 'app\malo_ia.pyw')) then
+    Result := 'Ce dossier contient déjà autre chose. Choisissez un dossier vide ou un nouveau nom.';
+end;
+
+function NextButtonClick(Page: Integer): Boolean;
+var
+  P: String;
+begin
+  Result := True;
+  if Page = wpSelectDir then
+  begin
+    P := Probleme(WizardDirValue);
+    if P <> '' then
+    begin
+      MsgBox(P, mbError, MB_OK);
+      Result := False;
+    end;
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  Result := Probleme(WizardDirValue);
+end;
+
+procedure Effacer(Noms: String);
+var
+  N: String;
+  I: Integer;
+begin
+  while Noms <> '' do
+  begin
+    I := Pos('|', Noms);
+    if I = 0 then I := Length(Noms) + 1;
+    N := ExpandConstant('{app}\') + Copy(Noms, 1, I - 1);
+    Delete(Noms, 1, I);
+    if DirExists(N) then
+      DelTree(N, True, True, True);
+  end;
+end;
+
+procedure CurUninstallStepChanged(Etape: TUninstallStep);
+begin
+  if Etape <> usPostUninstall then
+    Exit;
+  if DirExists(ExpandConstant('{app}\models')) then
+    if SuppressibleMsgBox('Supprimer aussi l''IA téléchargée (plus de 100 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      Effacer('models|packs|mtp|dflash2|components|conversation-spill|etat');
+  if DirExists(ExpandConstant('{app}\fenetre')) then
+    if SuppressibleMsgBox('Supprimer aussi vos conversations ? Cette suppression est définitive.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+      Effacer('fenetre');
+  RemoveDir(ExpandConstant('{app}'));
+end;
