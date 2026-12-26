@@ -198,6 +198,8 @@ def demarrer(regl=None):
     for essai in (1, 2, 3):
         if regl["famille"] in R.FLASH and regl["experts"] == "ram":
             agrandir_reserve()
+        elif regl["famille"] == "inkling-2-mini":
+            agrandir_reserve(20)  # ce moteur en engage environ 18, plus que la memoire d'un PC de 16 Go
         r = strata(*R.arguments(regl, PORT), t=1500 if regl["images"] != "off" else 600)
         if r.returncode == 0:
             return r

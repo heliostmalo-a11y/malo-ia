@@ -135,7 +135,7 @@ def valider(n):
     entier(r, "reserve_vram", 0, 8000, "Mémoire vidéo laissée libre")
     entier(r, "cache_conv", 0, 6000, "Mémoire des conversations")
     entier(r, "extraits", 4, 30, "Nombre d'extraits")
-    entier(r, "alerte_ram", 10, 60, "Alerte mémoire")
+    entier(r, "alerte_ram", 4, 60, "Alerte mémoire")
     r["question_nuit"] = bool(r["question_nuit"])
     lignes_avance(r["avance"])
     D = {d["lettre"] for d in disques() if d["eligible"]}

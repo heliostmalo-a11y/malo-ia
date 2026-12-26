@@ -2,11 +2,11 @@
 
 <h1 align="center">Malo-IA</h1>
 
-Malo-IA ouvre une fenêtre de discussion en français avec une grande IA installée sur le PC. Les questions, les réponses et les documents restent sur la machine, sauf si vous allumez la recherche Internet.
+Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur le PC, choisie selon sa puissance. Les questions, les réponses et les documents restent sur la machine, sauf si vous allumez la recherche Internet.
 
 **Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
-**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.2.0/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 76 Go.
+**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.2.0/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 12 à 76 Go selon le PC.
 
 ![Fenêtre de Malo-IA : une question en français et la réponse de l'IA](docs/capture.png)
 
@@ -44,16 +44,23 @@ Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-F
 
 ## À savoir avant d'installer
 
-- Version d'essai 0.2.0 : l'installateur a été essayé sur ce seul PC, pas encore sur un autre.
-- Il faut au moins une carte NVIDIA de 8 Go et 32 Go de mémoire. Sous 16 Go de carte ou 64 Go de mémoire, une IA plus légère est proposée ; elle n'a pas été essayée.
+- Version d'essai. L'IA proposée dépend du PC :
+
+| IA | Carte NVIDIA | Mémoire | À télécharger | Essais |
+|---|---|---|---|---|
+| Grande (Qwen3.8-Flash-Next IQ3_XXS) | 16 Go | 64 Go | 76 Go | sur le PC ci-dessus |
+| Grande allégée (Q2_0) | 8 Go | 32 Go | 66 Go | aucun |
+| Petite (Inkling-2-Mini SQ-10) | 6 Go | 16 Go | 12 Go | sur le PC ci-dessus, mémoire volontairement réduite |
+
+- La petite IA sait moins de choses et se trompe plus souvent. Avec 16 Go de mémoire, fermer les autres logiciels.
 - Comme toute IA, elle peut se tromper : vérifier les réponses importantes.
 
 ## Installation
 
-Il faut Windows 11, une carte NVIDIA et environ 135 Go libres sur un SSD.
+Il faut Windows 11, une carte NVIDIA et, sur un SSD, environ 135 Go libres pour la grande IA ou 25 Go pour la petite.
 
 1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.2.0/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
-2. À la première ouverture, Malo-IA contrôle le PC, puis télécharge le moteur et l'IA (76 Go). Le téléchargement reprend après une coupure.
+2. À la première ouverture, Malo-IA contrôle le PC, propose l'IA qui convient, puis la télécharge avec son moteur. Le téléchargement reprend après une coupure.
 
 L'installateur n'est pas signé : Windows peut afficher « éditeur inconnu ». L'IA garde sa propre licence, à accepter avant le téléchargement.
 

@@ -16,12 +16,15 @@ import psutil
 import config
 import reglages as R
 
-FAMILLE = "qwen"
-COMPLET, LEGER = "IQ3_XXS", "Q2_0"
-# Le modèle complet n'a été essayé que sur 64 Go de mémoire et 16 Go de mémoire vidéo. Valeurs en Gio, telles que Windows les donne.
-RAM_COMPLET, VRAM_COMPLET = 58, 15
-RAM_LEGER, VRAM_LEGER = 30, 7
-LICENCE = "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
+COMPLET, LEGER, PETIT = "IQ3_XXS", "Q2_0", "SQ-10"
+LICENCE_QWEN = ("Qwen Community License 1.0", "https://huggingface.co/Qwen/Qwen3.8-Flash-Next")
+LICENCE_APACHE = ("Apache 2.0", "https://huggingface.co/thinkingmachines/Inkling-2-Mini")
+# De la plus exigeante à la moins exigeante. ram et vram : minimum en Gio, tel que Windows le donne (un PC « 16 Go » en montre 15 environ).
+IAS = {
+    COMPLET: {"famille": "qwen", "nom": "Grande IA", "ram": 58, "vram": 15, "licence": LICENCE_QWEN},
+    LEGER: {"famille": "qwen", "nom": "Grande IA allégée, moins précise", "ram": 30, "vram": 7, "licence": LICENCE_QWEN},
+    PETIT: {"famille": "inkling-2-mini", "nom": "Petite IA, moins savante", "ram": 14.5, "vram": 5.5, "licence": LICENCE_APACHE},
+}
 WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 GO = 1e9
 JOUR = 86400  # au-delà, la vitesse mesurée ne veut encore rien dire
@@ -37,6 +40,11 @@ ETAPES = (
     ("test-starting", "Essai du moteur Strata"),
     ("switching", "Installation du moteur Strata"),
     ("checking", "Vérification du PC"),
+    ("your choices", "Vérification du PC"),
+    ("the inkling-2-mini engine", "Téléchargement du moteur"),
+    ("inkling-2-mini", "Téléchargement de l'IA"),
+    ("dflash2", "Téléchargement de l'accélérateur"),
+    ("tokenizer", "Derniers fichiers"),
     ("python packages", "Outils du moteur"),
     ("the strata engine", "Téléchargement du moteur Strata"),
     ("downloading", "Téléchargement de l'IA"),
@@ -53,17 +61,17 @@ def necessaire():
         return False
 
 
+def modeles_possibles(ram, vram):
+    return [m for m, x in IAS.items() if ram >= x["ram"] and vram >= x["vram"]]
+
+
 def modele_conseille(ram, vram):
     """Nom du modèle conseillé pour ce PC, ou None s'il est trop juste. Tailles en Gio."""
-    if ram >= RAM_COMPLET and vram >= VRAM_COMPLET:
-        return COMPLET
-    if ram >= RAM_LEGER and vram >= VRAM_LEGER:
-        return LEGER
-    return None
+    return next(iter(modeles_possibles(ram, vram)), None)
 
 
 def place_necessaire(modele):
-    return modele["telechargement"] * GO * 1.75
+    return modele["telechargement"] * GO * (1.75 if modele["famille"] in R.FLASH else 1.6)
 
 
 def webview2_present():
@@ -92,11 +100,15 @@ def controler(dossier, ram, carte, disque, webview2):
     if not carte:
         c.append(("bloquant", "Aucune carte graphique NVIDIA trouvée. Si vous en avez une, installez son pilote, puis relancez."))
     else:
-        c.append(("ok" if vram >= VRAM_LEGER else "bloquant", "Carte graphique : %s, %.0f Go" % (carte["nom"], vram)))
-    c.append(("ok" if ram >= RAM_LEGER else "bloquant", "Mémoire du PC : %.0f Go%s" % (ram, "" if ram >= RAM_LEGER else " ; il en faut au moins 32")))
+        assez = vram >= IAS[PETIT]["vram"]
+        c.append(("ok" if assez else "bloquant", "Carte graphique : %s, %.0f Go%s" % (carte["nom"], vram, "" if assez else " ; il en faut au moins 6")))
+    assez = ram >= IAS[PETIT]["ram"]
+    c.append(("ok" if assez else "bloquant", "Mémoire du PC : %.0f Go%s" % (ram, "" if assez else " ; il en faut au moins 16")))
     conseil = modele_conseille(ram, vram)
     if conseil == LEGER:
-        c.append(("attention", "Ce PC est plus juste que celui des essais (64 Go, carte de 16 Go) : la version légère est conseillée. Elle n'a pas été essayée."))
+        c.append(("attention", "Ce PC est plus juste que celui des essais (64 Go, carte de 16 Go) : la version allégée est conseillée. Elle n'a pas été essayée."))
+    elif conseil == PETIT:
+        c.append(("attention", "Ce PC est trop juste pour la grande IA : une petite IA est proposée. Fermez les autres logiciels pendant son usage."))
     if not disque or not disque["eligible"]:
         c.append(("bloquant", "Le disque choisi ne convient pas : il faut un disque interne au format NTFS."))
     return c
@@ -171,13 +183,18 @@ def installer_accelerateur(modele):
     if accelerateur_present():
         return
     try:
-        strata_suivi("drafting", "fetch", "--data-dir", str(config.BASE), "--family", FAMILLE, "--model", modele, "--mode", "dflash2")
+        strata_suivi("drafting", "fetch", "--data-dir", str(config.BASE), "--family", IAS[modele]["famille"], "--model", modele, "--mode", "dflash2")
     except R.Refus as e:
         R.journal("accelerateur absent", str(e))
 
 
 def fichiers_du_modele(dossier, modele):
     """Les fichiers complets du modèle trouvés dans un dossier (trois niveaux au plus), ou une liste vide s'il en manque."""
+    if modele == PETIT:
+        for niveau in ("", "*/", "*/*/", "*/*/*/"):
+            for p in pathlib.Path(dossier).glob(niveau + "Inkling-2-Mini-%s.strata" % modele):
+                return [p, *(q for q in (p.with_name("dflash2.safetensors"), p.with_name("tokenizer.json")) if q.exists())]
+        return []
     motif = re.compile(r"(.*%s)-(\d{5})-of-(\d{5})\.gguf$" % re.escape(modele), re.I)
     series = {}
     for niveau in ("", "*/", "*/*/", "*/*/*/"):
@@ -214,6 +231,16 @@ def copier_fichiers(sources, cible):
             part.replace(fin)
         finally:
             part.unlink(missing_ok=True)
+
+
+def reglages_de_depart(m, ram_modele):
+    r = dict(R.lire(), famille=IAS[m]["famille"], modele=m, brouillon="auto" if accelerateur_present() else "off")
+    if m == LEGER:
+        r.update(experts="auto", alerte_ram=max(10, min(60, round(ram_modele) + 3)))
+    elif m == PETIT:
+        # DFlash2 imposé : en automatique, Strata mesure d'abord son intérêt pendant plusieurs minutes. Il le donne 4 fois plus rapide sur petite carte.
+        r.update(experts="auto", contexte="32k", brouillon="dflash2", alerte_ram=9)
+    return r
 
 
 def duree(s):
@@ -278,8 +305,10 @@ class Fenetre:
             disque = next((d for d in R.disques(True) if d["lettre"] == R.LOCAL.upper()), None)
             ram, carte = psutil.virtual_memory().total / 2**30, R.carte()
             controles = controler(config.BASE, ram, carte, disque, webview2_present())
-            modeles = [x for x in R.catalogue() if x["famille"] == FAMILLE and x["modele"] in (COMPLET, LEGER) and x["dossier"]]
-            s.examen = (controles, modeles, modele_conseille(ram, carte["total"] / 2**30 if carte else 0), disque)
+            vram = carte["total"] / 2**30 if carte else 0
+            connus = {(x["famille"], x["modele"]): x for x in R.catalogue() if x["dossier"]}
+            modeles = [connus[IAS[m]["famille"], m] for m in modeles_possibles(ram, vram) if (IAS[m]["famille"], m) in connus]
+            s.examen = (controles, modeles, modele_conseille(ram, vram), disque)
         except Exception as e:
             R.journal("controle du PC", repr(e)[:300])
             s.examen = ([("bloquant", "Le contrôle du PC a échoué : %s" % str(e)[:160])], [], None, None)
@@ -299,28 +328,35 @@ class Fenetre:
             return
         s.modeles = {x["modele"]: x for x in modeles}
         s.choix.set(conseil if conseil in s.modeles else next(iter(s.modeles)))
-        for m, nom in ((COMPLET, "IA complète"), (LEGER, "IA légère, moins précise")):
-            x = s.modeles.get(m)
-            if x:
-                t = "%s : %.0f Go à télécharger, %.0f Go de place%s" % (
-                    nom, x["telechargement"], place_necessaire(x) / GO, " (conseillée)" if m == conseil else "",
-                )  # fmt: skip
-                tk.Radiobutton(
-                    s.zone, text=t, value=m, variable=s.choix, bg=FOND, fg=TEXTE, selectcolor=FOND, activebackground=FOND, activeforeground=TEXTE,
-                    font=("Segoe UI", 10),
-                ).pack(anchor="w")  # fmt: skip
+        for m, x in s.modeles.items():
+            t = "%s : %.0f Go à télécharger, %.0f Go de place%s" % (
+                IAS[m]["nom"], x["telechargement"], place_necessaire(x) / GO, " (conseillée)" if m == conseil else "",
+            )  # fmt: skip
+            tk.Radiobutton(
+                s.zone, text=t, value=m, variable=s.choix, command=s.montrer_licence, bg=FOND, fg=TEXTE, selectcolor=FOND, activebackground=FOND,
+                activeforeground=TEXTE, font=("Segoe UI", 10),
+            ).pack(anchor="w")  # fmt: skip
         s.texte("Place libre sur %s : %.0f Go" % (R.LOCAL.upper(), s.disque["libre"] / GO), 9, DISCRET, s.zone).pack(anchor="w", padx=24)
         l = tk.Frame(s.zone, bg=FOND)
         l.pack(anchor="w", pady=(10, 0))
-        tk.Checkbutton(
-            l, text="J'accepte la licence de l'IA (Qwen Community License 1.0).", variable=s.accepte, bg=FOND, fg=TEXTE, selectcolor=FOND,
-            activebackground=FOND, activeforeground=TEXTE, font=("Segoe UI", 10),
-        ).pack(side="left")  # fmt: skip
+        s.case = tk.Checkbutton(
+            l, variable=s.accepte, bg=FOND, fg=TEXTE, selectcolor=FOND, activebackground=FOND, activeforeground=TEXTE, font=("Segoe UI", 10),
+        )  # fmt: skip
+        s.case.pack(side="left")
+        s.montrer_licence()
         lien = s.texte("La lire", 10, "#7db7ff", l)
         lien.config(cursor="hand2")
-        lien.bind("<Button-1>", lambda e: webbrowser.open(LICENCE))
+        lien.bind("<Button-1>", lambda e: webbrowser.open(IAS[s.choix.get()]["licence"][1]))
         lien.pack(side="left", padx=6)
         s.boutons_depart()
+
+    def montrer_licence(s):
+        # Une acceptation vaut pour une seule licence.
+        nom = IAS[s.choix.get()]["licence"][0]
+        if getattr(s, "licence", nom) != nom:
+            s.accepte.set(False)
+        s.licence = nom
+        s.case.config(text="J'accepte la licence de l'IA (%s)." % nom)
 
     def boutons_depart(s):
         s.vider(s.boutons)
@@ -340,12 +376,10 @@ class Fenetre:
     def enchainer(s, avant):
         """Moteur d'abord : s'il ne convient pas à la carte, inutile de télécharger l'IA."""
         m = s.modeles[s.choix.get()]["modele"]
-        s.suite = [
-            lambda: R.lancer("Moteur", installer_moteur),
-            *avant,
-            lambda: R.telecharger(FAMILLE, m, R.LOCAL.upper()),
-            lambda: R.lancer("Accélérateur", lambda: installer_accelerateur(m)),
-        ]
+        s.suite = [*avant, lambda: R.telecharger(IAS[m]["famille"], m, R.LOCAL.upper())]
+        if m != PETIT:  # la petite IA vient avec son moteur et son accélérateur
+            s.suite.insert(0, lambda: R.lancer("Moteur", installer_moteur))
+            s.suite.append(lambda: R.lancer("Accélérateur", lambda: installer_accelerateur(m)))
         s.occupe, s.mesures = True, []
         s.vider(s.boutons)
         s.activer_choix("disabled")
@@ -424,10 +458,7 @@ class Fenetre:
 
     def terminer(s):
         m = s.choix.get()
-        r = dict(R.lire(), famille=FAMILLE, modele=m, brouillon="auto" if accelerateur_present() else "off")
-        if m == LEGER:
-            r.update(experts="auto", alerte_ram=max(10, min(60, round(s.modeles[m]["ram"]) + 3)))
-        R.ecrire(r)
+        R.ecrire(reglages_de_depart(m, s.modeles[m]["ram"]))
         s.fini = True
         s.barre["value"] = 1000
         s.vider(s.boutons)

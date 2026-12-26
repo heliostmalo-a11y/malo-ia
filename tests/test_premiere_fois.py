@@ -16,7 +16,7 @@ def niveaux(**k):
     return [n for n, _ in P.controler(**dict(v, **k))]
 
 
-@pytest.mark.parametrize("ram, vram, attendu", [(61.6, 15.9, P.COMPLET), (31.8, 15.9, P.LEGER), (61.6, 8, P.LEGER), (15.8, 24, None), (61.6, 6, None)])
+@pytest.mark.parametrize("ram, vram, attendu", [(61.6, 15.9, P.COMPLET), (31.8, 15.9, P.LEGER), (61.6, 8, P.LEGER), (15.8, 24, P.PETIT), (61.6, 6, P.PETIT), (15.2, 6, P.PETIT), (7.8, 6, None), (15.8, 4, None)])
 def test_modele_conseille(ram, vram, attendu):
     assert P.modele_conseille(ram, vram) == attendu
 
@@ -24,7 +24,7 @@ def test_modele_conseille(ram, vram, attendu):
 def test_controles():
     assert niveaux() == ["ok", "ok"]
     assert "attention" in niveaux(ram=31.8) and "bloquant" not in niveaux(ram=31.8)
-    for refus in ({"dossier": pathlib.Path("D:/Hélène")}, {"ram": 15.8}, {"carte": None}, {"disque": None}, {"webview2": False}):
+    for refus in ({"dossier": pathlib.Path("D:/Hélène")}, {"ram": 7.8}, {"carte": {"nom": "GTX 1650", "total": 4096 * 2**20}}, {"carte": None}, {"disque": None}, {"webview2": False}):
         assert "bloquant" in niveaux(**refus), refus
 
 
@@ -91,3 +91,18 @@ def test_accelerateur_facultatif(tmp_path, monkeypatch):
     monkeypatch.setattr(P, "strata_suivi", echec)
     P.installer_accelerateur("IQ3_XXS")
     assert not P.accelerateur_present()
+
+
+def test_petite_ia_proposee_et_reglee(tmp_path, monkeypatch):
+    portable = {"nom": "RTX 4050 Laptop GPU", "total": 6141 * 2**20}
+    assert niveaux(ram=15.7, carte=portable) == ["ok", "ok", "attention"]
+    assert P.modeles_possibles(61.6, 15.9) == [P.COMPLET, P.LEGER, P.PETIT] and P.modeles_possibles(15.7, 6) == [P.PETIT]
+    monkeypatch.setattr(P.config, "BASE", tmp_path)
+    monkeypatch.setattr(R, "FICHIER", tmp_path / "reglages.json")
+    r = P.reglages_de_depart(P.PETIT, 0)
+    assert (r["famille"], r["modele"], r["brouillon"], r["contexte"], r["experts"]) == ("inkling-2-mini", "SQ-10", "dflash2", "32k", "auto")
+    a = R.arguments(r, 1)
+    assert "resident-experts=on" not in a and a[a.index("--drafting") + 1] == "dflash2"
+    (tmp_path / "d").mkdir()
+    (tmp_path / "d" / "Inkling-2-Mini-SQ-10.strata").touch()
+    assert [p.name for p in P.fichiers_du_modele(tmp_path, P.PETIT)] == ["Inkling-2-Mini-SQ-10.strata"]
