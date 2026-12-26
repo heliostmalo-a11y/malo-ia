@@ -23,6 +23,10 @@ Malo-IA ouvre une fenêtre de discussion en français avec une grande IA install
 
 ![Onglet Réglages : les disques, la mémoire du PC et la carte graphique](docs/reglages.png)
 
+La même page plus bas : le choix du disque et la liste des modèles à télécharger.
+
+![Onglet Réglages : choix du disque et liste des modèles](docs/reglages-modeles.png)
+
 **Moniteur** : la vitesse, la mémoire et la température en direct. Ici, une réponse de 7 455 tokens à 71,3 tokens par seconde.
 
 ![Onglet Moniteur : vitesse, carte graphique, mémoire et dernières demandes](docs/moniteur.png)
