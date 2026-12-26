@@ -6,6 +6,8 @@ Malo-IA ouvre une fenêtre de discussion en français avec une grande IA install
 
 **Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
+**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.2.0/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 76 Go.
+
 ![Fenêtre de Malo-IA : une question en français et la réponse de l'IA](docs/capture.png)
 
 ## Ce que fait Malo-IA
@@ -42,15 +44,15 @@ Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-F
 
 ## À savoir avant d'installer
 
-- Version 0.1, essayée sur ce seul PC. L'installation sur un autre PC n'a pas encore été essayée.
-- Environ 120 Go libres pour le modèle.
+- Version d'essai 0.2.0 : l'installateur a été essayé sur ce seul PC, pas encore sur un autre.
+- Il faut au moins une carte NVIDIA de 8 Go et 32 Go de mémoire. Sous 16 Go de carte ou 64 Go de mémoire, une IA plus légère est proposée ; elle n'a pas été essayée.
 - Comme toute IA, elle peut se tromper : vérifier les réponses importantes.
 
 ## Installation
 
 Il faut Windows 11, une carte NVIDIA et environ 135 Go libres sur un SSD.
 
-1. Lancer `Malo-IA-Installation.exe` et choisir le disque. Python et le terminal Strata sont inclus.
+1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.2.0/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
 2. À la première ouverture, Malo-IA contrôle le PC, puis télécharge le moteur et l'IA (76 Go). Le téléchargement reprend après une coupure.
 
 L'installateur n'est pas signé : Windows peut afficher « éditeur inconnu ». L'IA garde sa propre licence, à accepter avant le téléchargement.

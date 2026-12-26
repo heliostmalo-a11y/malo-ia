@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 - non publiée
+## 0.2.0 - 2026-12-26 (version d'essai)
 
 - Installateur unique pour Windows, avec Python et le terminal Strata.
 - Première ouverture guidée : contrôle du PC, choix de l'IA, téléchargement avec reprise, ou copie depuis un disque.
