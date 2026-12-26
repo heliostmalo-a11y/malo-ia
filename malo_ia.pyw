@@ -166,8 +166,35 @@ def agrandir_reserve(gio=44):
     log("reserve memoire %d/%d Go, attentes %d" % (len(blocs), gio, rates))
 
 
+def brancher_internet(regl):
+    # Declare le connecteur au moteur. L'autorisation se joue a chaque question, dans la passerelle.
+    f = (R.fiche(regl["famille"], regl["modele"]) or {}).get("config")
+    if not f or not os.path.exists(f):
+        return
+    p = pathlib.Path(f)
+    c = json.loads(p.read_text(encoding="utf-8-sig"))
+    avant = json.dumps(c)
+    serveurs = c.setdefault("mcp_servers", {})
+    serveurs.pop("internet", None)
+    if C["internet"]["propose"]:
+        python = pathlib.Path(sys.executable).with_name("python.exe")
+        serveurs["internet"] = {
+            "command": str(python if python.exists() else sys.executable),
+            "args": ["-I", "-X", "utf8", str(config.APP / "recherche_web.py"), str(BASE / ".env")],
+        }
+        c["mcp"] = dict(c.get("mcp") or {}, timeout_s=40, max_rounds=5, max_result_chars=9000)
+    if json.dumps(c) != avant:
+        t = p.with_suffix(".tmp")
+        t.write_text(json.dumps(c, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(t, p)
+
+
 def demarrer(regl=None):
     regl = regl or R.lire()
+    try:
+        brancher_internet(regl)
+    except (OSError, ValueError) as e:
+        log("connecteur internet non branche", e)
     for essai in (1, 2, 3):
         if regl["famille"] in R.FLASH and regl["experts"] == "ram":
             agrandir_reserve()

@@ -16,6 +16,8 @@ DEFAUT = {
     "port_page": 8792,
     # Service de recherche dans des documents, facultatif.
     "rag": {"actif": False, "service": "http://127.0.0.1:8790", "racine": ""},
+    # Affiche le bouton de recherche Internet, éteint à chaque ouverture.
+    "internet": {"propose": True},
     # Arrête Ollama pendant l'usage pour libérer la carte graphique, puis le relance.
     "ollama": {"suspendre": False, "programme": ""},
     # Plage pendant laquelle la carte graphique est promise à un autre programme.

@@ -10,6 +10,7 @@ APP = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(APP))
 import config  # noqa: E402
 import passerelle  # noqa: E402
+import recherche_web  # noqa: E402
 import reglages  # noqa: E402
 from importlib.machinery import SourceFileLoader  # noqa: E402
 
@@ -77,3 +78,78 @@ def test_dossier_refuse_hors_index(monkeypatch, tmp_path):
 def test_reglage_avance_refuse(ligne):
     with pytest.raises(reglages.Refus):
         reglages.lignes_avance(ligne)
+
+
+@pytest.mark.parametrize(
+    "demande, dossier, historique, permis",
+    [
+        (True, "", "", True),
+        (False, "", "", False),
+        (True, "GROS CHANTIER", "", False),
+        (True, "", passerelle.MARQUE_DOSSIER + "cctp.pdf p. 3", False),
+    ],
+)
+def test_internet_seulement_si_demande_et_sans_dossier(demande, dossier, historique, permis):
+    corps = {"strata_mcp": True, "messages": [{"role": "assistant", "content": historique}, {"role": "user", "content": "bonjour"}]}
+    message = passerelle.filtrer_internet(corps, demande, dossier)
+    assert ("strata_mcp" in corps) is permis
+    assert bool(message) is (demande and not dossier and not permis)
+
+
+def test_question_posee_sur_un_dossier_reste_hors_internet(monkeypatch):
+    monkeypatch.setattr(passerelle, "chercher", lambda *a: [])
+    monkeypatch.setattr(passerelle, "questions_dossier", set())
+    question = {"role": "user", "content": "Quel est le délai du marché ?"}
+    passerelle.enrichir({"messages": [dict(question)]}, "X")
+    corps = {"strata_mcp": True, "messages": [question, {"role": "user", "content": "et sur Internet ?"}]}
+    assert passerelle.filtrer_internet(corps, True, "") and "strata_mcp" not in corps
+
+
+@pytest.mark.parametrize(
+    "adresse", ["http://127.0.0.1:80/", "http://localhost/", "http://192.168.1.1/", "http://[::1]/", "file:///C:/x", "https://a:b@example.com/", "http://169.254.169.254/"]
+)
+def test_adresses_locales_refusees(adresse):
+    with pytest.raises(recherche_web.Erreur):
+        recherche_web.verifier(adresse)
+
+
+def test_page_non_trouvee_par_la_recherche_refusee():
+    r = recherche_web.repondre({"id": 1, "method": "tools/call", "params": {"name": "lire_page", "arguments": {"adresse": "https://example.com/"}}})
+    assert r["result"]["isError"]
+
+
+def test_recherche_avec_cle_et_sans_cle(tmp_path, monkeypatch):
+    f = tmp_path / ".env"
+    monkeypatch.setattr(recherche_web, "FICHIER_CLE", f)
+    vus = []
+
+    def faux(adresse, donnees=None, entetes=None):
+        vus.append((adresse, entetes))
+        if donnees:
+            return {"results": [{"title": "T", "url": "https://example.com/a", "content": "C"}]}
+        return {"query": {"pages": {"1": {"index": 1, "title": "W", "fullurl": "https://fr.wikipedia.org/wiki/W", "extract": "E"}}}}
+
+    monkeypatch.setattr(recherche_web, "interroger", faux)
+    assert "Wikipédia seulement" in recherche_web.chercher_web("essai")
+    f.write_text("TAVILY_API_KEY = cle-essai\n", encoding="utf-8")
+    texte = recherche_web.chercher_web("essai")
+    assert "https://example.com/a" in texte and "cle-essai" not in texte
+    assert vus[1] == (recherche_web.TAVILY, {"Authorization": "Bearer cle-essai", "Content-Type": "application/json"})
+
+
+def test_texte_de_page_sans_scripts():
+    t = recherche_web.Texte()
+    t.feed("<nav>menu</nav><h1>Titre</h1><script>x()</script><table><tr><td>Prix</td><td>12 €</td></tr></table>")
+    assert t.lire() == "Titre\nPrix | 12 €"
+
+
+def test_connecteur_ajoute_puis_retire(tmp_path, monkeypatch):
+    f = tmp_path / "modele.json"
+    f.write_text('{"exe": "x", "mcp_servers": {"autre": {"command": "y"}}}', encoding="utf-8")
+    monkeypatch.setattr(reglages, "fiche", lambda *a: {"config": str(f)})
+    monkeypatch.setitem(malo_ia.C, "internet", {"propose": True})
+    malo_ia.brancher_internet({"famille": "a", "modele": "b"})
+    assert set(json.loads(f.read_text(encoding="utf-8"))["mcp_servers"]) == {"autre", "internet"}
+    monkeypatch.setitem(malo_ia.C, "internet", {"propose": False})
+    malo_ia.brancher_internet({"famille": "a", "modele": "b"})
+    assert set(json.loads(f.read_text(encoding="utf-8"))["mcp_servers"]) == {"autre"}
