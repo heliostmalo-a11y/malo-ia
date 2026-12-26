@@ -43,6 +43,21 @@ La même page plus bas : le choix du disque et la liste des modèles à téléch
 
 Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-Flash-Next IQ3_XXS (177 milliards de paramètres) : 60 à 82 tokens par seconde mesurés sur des réponses courtes, ouverture en une minute environ.
 
+## Comment une si grande IA tient sur un PC
+
+| IA | Paramètres | Actifs à chaque passage | Fichiers d'origine | Dans Malo-IA |
+|---|---|---|---|---|
+| Grande ([Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)) | 177 milliards | 6 milliards | 360 Go | 76 Go |
+| Petite ([Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)) | 26,4 milliards | 3,4 milliards, en trois passages | 20 Go | 10,5 Go |
+
+Aucune des deux ne tient entièrement sur la carte graphique prévue pour elle (16 Go et 6 Go). Trois choses les rendent utilisables :
+
+- **Le partage.** Une partie de l'IA va sur la carte graphique, le reste dans la mémoire du PC, et le processeur aide au calcul. C'est le travail de Strata.
+- **Le type d'IA.** Elle est faite de nombreux « experts » et n'en réveille que quelques-uns pour chaque mot. Une IA de même taille qui utiliserait tout à chaque mot serait beaucoup plus lente.
+- **La compression.** Les nombres qui composent l'IA sont arrondis. Elle prend moins de place et perd un peu en précision.
+
+D'autres logiciels savent aussi partager une IA entre la carte et la mémoire. Ils n'ont pas été comparés ici.
+
 ## À savoir avant d'installer
 
 - Version d'essai. L'IA proposée dépend du PC :
