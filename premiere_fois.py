@@ -464,8 +464,8 @@ class Fenetre:
             if s.mesures and (s.mesures[-1][2] != ligne or fait < s.mesures[-1][1]):
                 s.mesures = []
             s.mesures = [m for m in s.mesures if n - m[0] < 20] + [(n, fait, ligne)]
+            s.barre["value"] = 1000 * fait / total if total else 0
             if total and fait:
-                s.barre["value"] = 1000 * fait / total
                 ligne += "\n%.1f Go sur %.1f" % (fait / GO, total / GO)
                 dt, df = n - s.mesures[0][0], fait - s.mesures[0][1]
                 reste = (total - fait) * dt / df if dt > 4 and df > 0 else JOUR

@@ -147,3 +147,16 @@ def test_chaque_panne_dit_quoi_faire(message, carte, attendu):
 def test_detail_sans_nom_d_utilisateur():
     d = pannes.detail("fichier %s absent" % (pathlib.Path.home() / "x"), VIEUX, 15.7, "SQ-10")
     assert str(pathlib.Path.home()) not in d and "566.14" in d
+
+
+ANNONCE = "=== Step 4 ===\n  Downloading the engine for Inkling-2-Mini 0.1.83 (446 MB)\n"
+
+
+def test_avancement_du_moteur(tmp_path):
+    f = tmp_path / "a.part"
+    f.write_bytes(b"x" * 1000)
+    assert R.avancement_moteur("=== Step 1 ===", [f]) is None
+    assert R.avancement_moteur(ANNONCE, []) == (R.ETAPE_MOTEUR, 0, 446 * 10**6)
+    assert R.avancement_moteur(ANNONCE, [f, tmp_path / "parti.part"]) == (R.ETAPE_MOTEUR, 1000, 446 * 10**6)
+    assert R.avancement_moteur(ANNONCE + "  Test-starting the engine for Inkling-2-Mini 0.1.83\n", [f]) == (R.ETAPE_MOTEUR_FIN, 0, 0)
+    assert R.avancement_moteur(ANNONCE + "  Engine for Inkling-2-Mini 0.1.83 (cuda) is installed.\n", [f]) is None

@@ -17,6 +17,8 @@ FLASH = {"qwen", "swift", "coder", "unsloth", "gyro", "nvfp4"}
 NW = subprocess.CREATE_NO_WINDOW
 journal = lambda *a: None
 derniere_erreur = ""
+ETAPE_MOTEUR = "Téléchargement du moteur"
+ETAPE_MOTEUR_FIN = "Installation et essai du moteur (parfois quelques minutes)"
 ENV = {}
 STRATA = ""
 DEFAUT = {
@@ -569,6 +571,35 @@ def echec(texte):
     return Refus(pannes.expliquer(texte, carte()))
 
 
+def avancement_moteur(texte, partiels):
+    """(étape, octets reçus, total) du moteur, ou None hors de cette étape. Strata l'écrit dans son journal, mais n'envoie pas sa progression."""
+    annonces = list(re.finditer(r"Downloading the engine for .*\((\d+) MB\)", texte))
+    if not annonces:
+        return None
+    suite = texte[annonces[-1].end() :]
+    if re.search(r"Engine for .* is installed|\[ok\] engine", suite):
+        return None
+    if re.search(r"Unpacking|Checking the package|Test-starting", suite):
+        return ETAPE_MOTEUR_FIN, 0, 0
+    recu = 0
+    for p in partiels:
+        try:
+            recu = max(recu, os.stat(p).st_size)
+        except OSError:  # le fichier disparaît dès que le moteur est posé
+            pass
+    total = int(annonces[-1][1]) * 10**6
+    return ETAPE_MOTEUR, min(recu, total), total
+
+
+def suivre_moteur(p, journal_strata):
+    """Remplit la barre tant que Strata installe le moteur ; s'efface dès que Strata envoie sa propre progression."""
+    partiels = BASE / "components" / ".updates" / "partial"
+    while p.poll() is None and not stop.wait(1) and not tache.get("progression"):
+        a = avancement_moteur(journal_strata.read_text(encoding="utf-8", errors="replace"), partiels.glob("*.part"))
+        if a and not tache.get("progression"):
+            tache.update(detail=a[0], fait=a[1], total=a[2])
+
+
 def telecharger(f, m, l):
     x = fiche(f, m)
     d = next((v for v in disques() if v["lettre"] == l and v["eligible"]), None)
@@ -628,6 +659,7 @@ def telecharger(f, m, l):
                         pass
 
         threading.Thread(target=veille, daemon=True).start()
+        threading.Thread(target=suivre_moteur, args=(p, L / "telechargement.log"), daemon=True).start()
         err = ""
         for s in p.stdout:
             try:
@@ -636,9 +668,9 @@ def telecharger(f, m, l):
                 continue
             e = j.get("event")
             if e == "progress":
-                tache.update(detail=str(j.get("label"))[:90], fait=j.get("done_bytes") or 0, total=j.get("total_bytes") or 0)
+                tache.update(progression=True, detail=str(j.get("label"))[:90], fait=j.get("done_bytes") or 0, total=j.get("total_bytes") or 0)
             elif e == "step":
-                tache["detail"] = str(j.get("text") or j.get("message") or j.get("title") or "")[:120]
+                tache.update(detail=str(j.get("text") or j.get("message") or j.get("title") or "")[:120], fait=0, total=0)
             elif e == "error":
                 err = raison(j)
         if stop.is_set():

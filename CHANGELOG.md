@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2 - non publiée
+
+- Installation : la barre avance aussi pendant le téléchargement du moteur, puis son essai est annoncé.
+
 ## 0.4.1 - 2026-12-26 (version d'essai)
 
 - Installation : un pilote NVIDIA trop ancien est détecté avant le téléchargement, avec un bouton pour le mettre à jour.
