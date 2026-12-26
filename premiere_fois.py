@@ -53,6 +53,9 @@ ETAPES = (
 )
 
 
+PILOTE_MINIMAL = [580, 65]
+
+
 def necessaire():
     try:
         return not any(x["installe"] for x in R.catalogue()) and not any(x["installe"] for x in R.catalogue(True))
@@ -89,6 +92,12 @@ def webview2_present():
     return False
 
 
+def pilote_ancien(version):
+    """Vrai si le pilote NVIDIA est plus vieux que celui exigé par le moteur (CUDA 13)."""
+    n = [int(x) for x in str(version or "").split(".") if x.isdigit()]
+    return bool(n) and n < PILOTE_MINIMAL
+
+
 def controler(dossier, ram, carte, disque, webview2):
     """Liste de (niveau, texte). « bloquant » empêche l'installation."""
     c = []
@@ -102,6 +111,8 @@ def controler(dossier, ram, carte, disque, webview2):
     else:
         assez = vram >= IAS[PETIT]["vram"]
         c.append(("ok" if assez else "bloquant", "Carte graphique : %s, %.0f Go%s" % (carte["nom"], vram, "" if assez else " ; il en faut au moins 6")))
+        if pilote_ancien(carte.get("pilote")):
+            c.append(("attention", "Pilote NVIDIA %s, trop ancien : il faut 580.65 ou plus récent. Mettez-le à jour depuis nvidia.com, redémarrez, puis relancez." % carte["pilote"]))
     assez = ram >= IAS[PETIT]["ram"]
     c.append(("ok" if assez else "bloquant", "Mémoire du PC : %.0f Go%s" % (ram, "" if assez else " ; il en faut au moins 16")))
     conseil = modele_conseille(ram, vram)

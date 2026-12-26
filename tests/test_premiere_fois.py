@@ -106,3 +106,15 @@ def test_petite_ia_proposee_et_reglee(tmp_path, monkeypatch):
     (tmp_path / "d").mkdir()
     (tmp_path / "d" / "Inkling-2-Mini-SQ-10.strata").touch()
     assert [p.name for p in P.fichiers_du_modele(tmp_path, P.PETIT)] == ["Inkling-2-Mini-SQ-10.strata"]
+
+
+def test_pilote_trop_ancien_signale():
+    assert niveaux(carte=dict(CARTE, pilote="617.42")) == ["ok", "ok"]
+    textes = [t for _, t in P.controler(pathlib.Path("D:/Malo-IA"), 61.6, dict(CARTE, pilote="566.14"), DISQUE, True)]
+    assert any("566.14" in t and "580.65" in t for t in textes)
+
+
+def test_raison_de_l_echec_affichee():
+    r = R.raison({"message": "the engine for X could not be installed", "hint": "a needs NVIDIA driver 580.65 or newer, this PC has 566.14. Nothing was downloaded."})
+    assert "580.65" in r and "566.14" in r and "nvidia.com" in r
+    assert "timeout" in R.raison({"message": "the engine for X could not be installed", "hint": "It could not be downloaded: timeout."})

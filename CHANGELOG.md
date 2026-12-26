@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.1 - non publiée
+
+- Installation : le pilote NVIDIA trop ancien est signalé dès le contrôle du PC (580.65 au minimum).
+- Installation : en cas d'échec, la vraie raison est affichée et notée dans le journal.
+
 ## 0.4.0 - 2026-12-26 (version d'essai)
 
 - Commande `malo` : dans PowerShell, l'IA locale lit, écrit et corrige les fichiers d'un dossier, en demandant l'accord avant chaque modification. Elle utilise Claude Code, à installer à part, avec une configuration séparée.

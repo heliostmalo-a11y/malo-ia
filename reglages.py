@@ -555,6 +555,18 @@ def appliquer(n):
     return {"redemarrage": True}
 
 
+def raison(j):
+    """Cause d'un échec de Strata. Le titre seul ne dit rien : l'explication est dans « hint »."""
+    t = " ".join(str(j.get(k) or "").strip() for k in ("message", "hint")).strip() or str(j.get("text") or j)
+    p = re.search(r"needs NVIDIA driver ([\d.]+) or newer, this PC has ([\d.]+)", t)
+    if p:
+        return "Le pilote NVIDIA est trop ancien (%s) : il faut la version %s ou plus récente. Mettez-le à jour depuis nvidia.com, redémarrez, puis relancez." % (
+            p[2].rstrip("."),
+            p[1].rstrip("."),
+        )
+    return t.replace("Nothing was downloaded for the model. Run this again when the update feed has it.", "").strip()[:500]
+
+
 def telecharger(f, m, l):
     x = fiche(f, m)
     d = next((v for v in disques() if v["lettre"] == l and v["eligible"]), None)
@@ -626,7 +638,8 @@ def telecharger(f, m, l):
             elif e == "step":
                 tache["detail"] = str(j.get("text") or j.get("message") or j.get("title") or "")[:120]
             elif e == "error":
-                err = str(j.get("message") or j.get("text") or j)[:300]
+                err = raison(j)
+                journal("telechargement", json.dumps(j, ensure_ascii=False)[:1500])
         if stop.is_set():
             raise Refus("Téléchargement interrompu. Relance-le pour le terminer.")
         catalogue(True)
@@ -701,18 +714,18 @@ def carte():
     global _carte
     if time.time() - _carte[0] > 4:
         try:
-            u, t, n = (
+            u, t, v, n = (
                 subprocess.run(
-                    ["nvidia-smi", "--query-gpu=memory.used,memory.total,name", "--format=csv,noheader,nounits"],
+                    ["nvidia-smi", "--query-gpu=memory.used,memory.total,driver_version,name", "--format=csv,noheader,nounits"],
                     creationflags=NW,
                     capture_output=True,
                     text=True,
                     timeout=8,
                 )
                 .stdout.strip()
-                .split(", ")
+                .split(", ", 3)
             )
-            _carte = (time.time(), {"utilise": int(u) * 2**20, "total": int(t) * 2**20, "nom": n.replace("NVIDIA GeForce ", "")})
+            _carte = (time.time(), {"utilise": int(u) * 2**20, "total": int(t) * 2**20, "nom": n.replace("NVIDIA GeForce ", ""), "pilote": v})
         except Exception:
             _carte = (time.time(), None)
     return _carte[1]
