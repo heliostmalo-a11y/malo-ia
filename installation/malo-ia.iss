@@ -6,6 +6,9 @@
   #define Ident "{{5B0C1B0E-6E0B-4B0B-9D0E-3C6E5F0A7A11}"
 #endif
 
+; Créés par Malo-IA et Strata après l'installation.
+#define Donnees "models|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
+
 [Setup]
 AppId={#Ident}
 AppName={#Nom}
@@ -72,7 +75,8 @@ begin
       Result := False;
 end;
 
-function DossierVide(D: String): Boolean;
+// Vrai si le dossier est vide, ou s'il ne reste que l'IA et les données gardées par une désinstallation.
+function DossierLibre(D: String): Boolean;
 var
   R: TFindRec;
 begin
@@ -80,7 +84,7 @@ begin
   if FindFirst(AddBackslash(D) + '*', R) then
   try
     repeat
-      if (R.Name <> '.') and (R.Name <> '..') then
+      if (R.Name <> '.') and (R.Name <> '..') and ((Pos('|' + Lowercase(R.Name) + '|', '|{#Donnees}|fenetre|config.json|.env|') = 0) or not DirExists(AddBackslash(D) + 'etat')) then
         Result := False;
     until not FindNext(R);
   finally
@@ -100,7 +104,7 @@ begin
     Result := 'Le chemin du dossier est trop long. Choisissez par exemple D:\Malo-IA.'
   else if (Pos(Uppercase(ExpandConstant('{commonpf}')), Uppercase(D)) = 1) or (Pos(Uppercase(ExpandConstant('{commonpf32}')), Uppercase(D)) = 1) then
     Result := 'Malo-IA range ses réglages dans son dossier, et Windows l''interdit dans « Program Files ». Choisissez par exemple D:\Malo-IA.'
-  else if DirExists(D) and not DossierVide(D) and not (FileExists(AddBackslash(D) + 'unins000.exe') and FileExists(AddBackslash(D) + 'app\malo_ia.pyw')) then
+  else if DirExists(D) and not DossierLibre(D) and not (FileExists(AddBackslash(D) + 'unins000.exe') and FileExists(AddBackslash(D) + 'app\malo_ia.pyw')) then
     Result := 'Ce dossier contient déjà autre chose. Choisissez un dossier vide ou un nouveau nom.';
 end;
 
@@ -158,7 +162,7 @@ begin
     Exit;
   if DirExists(ExpandConstant('{app}\models')) then
     if Demander('Supprimer aussi l''IA téléchargée (environ 80 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation. Une copie rangée sur un autre disque ne sera pas supprimée.') then
-      Effacer('models|packs|mtp|dflash2|components|conversation-spill|etat');
+      Effacer('{#Donnees}');
   if DirExists(ExpandConstant('{app}\fenetre')) then
     if Demander('Supprimer aussi vos conversations ? Cette suppression est définitive.') then
       Effacer('fenetre');
