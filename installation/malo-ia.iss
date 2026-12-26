@@ -113,7 +113,7 @@ begin
     P := Probleme(WizardDirValue);
     if P <> '' then
     begin
-      MsgBox(P, mbError, MB_OK);
+      SuppressibleMsgBox(P, mbError, MB_OK, IDOK);
       Result := False;
     end;
   end;

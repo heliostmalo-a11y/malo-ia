@@ -1,0 +1,69 @@
+import pathlib
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import premiere_fois as P  # noqa: E402
+import reglages as R  # noqa: E402
+
+CARTE = {"nom": "RTX 5080", "total": 16303 * 2**20}
+DISQUE = {"eligible": True, "libre": 500e9, "marge": 10 * 2**30}
+
+
+def niveaux(**k):
+    v = dict(dossier=pathlib.Path("D:/Malo-IA"), ram=61.6, carte=CARTE, disque=DISQUE, webview2=True)
+    return [n for n, _ in P.controler(**dict(v, **k))]
+
+
+@pytest.mark.parametrize("ram, vram, attendu", [(61.6, 15.9, P.COMPLET), (31.8, 15.9, P.LEGER), (61.6, 8, P.LEGER), (15.8, 24, None), (61.6, 6, None)])
+def test_modele_conseille(ram, vram, attendu):
+    assert P.modele_conseille(ram, vram) == attendu
+
+
+def test_controles():
+    assert niveaux() == ["ok", "ok"]
+    assert "attention" in niveaux(ram=31.8) and "bloquant" not in niveaux(ram=31.8)
+    for refus in ({"dossier": pathlib.Path("D:/Hélène")}, {"ram": 15.8}, {"carte": None}, {"disque": None}, {"webview2": False}):
+        assert "bloquant" in niveaux(**refus), refus
+
+
+def test_etapes_en_francais():
+    assert P.etape_francais("downloading Qwen3.8-Flash-Next IQ3_XXS") == "Téléchargement de l'IA"
+    assert P.etape_francais("Verifying a.gguf") == "Vérification de a.gguf"
+    assert P.etape_francais("a.gguf") == "a.gguf"
+    assert [P.duree(s) for s in (5, 150, 5400)] == ["1 min", "2 min", "1 h 30"]
+
+
+def test_fichiers_du_modele_et_copie(tmp_path):
+    d = tmp_path / "disque" / "models" / "IQ3_XXS"
+    d.mkdir(parents=True)
+    (d / "Qwen-IQ3_XXS-00001-of-00002.gguf").write_bytes(b"a" * 10)
+    assert P.fichiers_du_modele(tmp_path, "IQ3_XXS") == []
+    (d / "Qwen-IQ3_XXS-00002-of-00002.gguf").write_bytes(b"b" * 20)
+    (d / "Qwen-Q2_0-00001-of-00001.gguf").write_bytes(b"c")
+    f = P.fichiers_du_modele(tmp_path, "IQ3_XXS")
+    assert [p.name[-10:-5] for p in f] == ["00002", "00002"] and [p.stat().st_size for p in f] == [10, 20]
+    R.stop.clear()
+    P.copier_fichiers(f, tmp_path / "cible")
+    assert [p.read_bytes() for p in sorted((tmp_path / "cible").iterdir())] == [b"a" * 10, b"b" * 20]
+    assert R.tache["fait"] == R.tache["total"] == 30
+
+
+def test_copie_interrompue_ne_laisse_rien(tmp_path):
+    (tmp_path / "x.gguf").write_bytes(b"a" * 10)
+    R.stop.set()
+    try:
+        with pytest.raises(R.Arrete):
+            P.copier_fichiers([tmp_path / "x.gguf"], tmp_path / "cible")
+    finally:
+        R.stop.clear()
+    assert list((tmp_path / "cible").iterdir()) == []
+
+
+def test_premiere_fois_seulement_sans_modele(monkeypatch):
+    for installe in (True, False):
+        monkeypatch.setattr(R, "catalogue", lambda refaire=False, i=installe: [{"installe": i}])
+        assert P.necessaire() is not installe
+    monkeypatch.setattr(R, "catalogue", lambda refaire=False: 1 / 0)
+    assert P.necessaire() is False
