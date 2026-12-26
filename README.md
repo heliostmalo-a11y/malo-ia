@@ -73,7 +73,9 @@ La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent 
 
 ## Origine
 
-Projet personnel d'Hélio, écrit avec l'aide d'une IA, sans lien avec les auteurs de Strata. Strata fait tourner le modèle ; Malo-IA y ajoute la fenêtre, les réglages et la gestion de la mémoire.
+Projet personnel d'Hélio, mené avec deux IA : ChatGPT (GPT-6.3 Astra) pour les recherches, les mesures et un premier prototype, et Claude (Opus 5.6) pour le code de Malo-IA.
+
+Le moteur qui fait tourner le modèle est Strata, de Niko1221 et ses contributeurs, sans lien avec ce projet ; Malo-IA y ajoute la fenêtre, les réglages et la gestion de la mémoire.
 
 ## Licence
 
