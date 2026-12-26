@@ -1,20 +1,30 @@
-# Malo-IA
+<p align="center"><img src="logo.svg" width="120" alt="Logo de Malo-IA : un château en forme de M"></p>
 
-Fenêtre Windows en français pour utiliser une grande IA **sur son propre PC**, sans envoyer ses documents sur Internet.
+<h1 align="center">Malo-IA</h1>
 
-**Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT) : c'est lui qui fait tourner le modèle. Malo-IA ajoute autour :
+Malo-IA ouvre une fenêtre de discussion en français avec une grande IA installée sur le PC. Les questions, les réponses et les documents restent sur la machine.
 
-- une fenêtre unique : le modèle se charge à l'ouverture, tout est libéré à la fermeture ;
-- un onglet **Réglages** : disque de chaque partie du modèle, choix du modèle, mémoire, longueur de texte ;
-- un retour automatique aux réglages précédents si le modèle ne démarre pas ;
-- en option, un menu pour interroger un **dossier de documents**, avec les sources citées ;
-- en option, la mise en pause d'Ollama pendant l'usage.
+**Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
-Le code a été écrit avec l'aide d'une IA. Projet personnel, sans lien avec les auteurs de Strata.
+![Fenêtre de Malo-IA : une question en français et la réponse de l'IA](docs/capture.png)
 
-## État
+## Ce que fait Malo-IA
 
-Version 0.1, essayée sur **un seul PC** : Windows 11, RTX 5080 16 Go, 64 Go de RAM, SSD NVMe, Qwen3.8-Flash-Next IQ3_XXS. L'installation sur un autre PC n'a pas encore été essayée.
+- Une seule icône : l'IA se charge à l'ouverture, la mémoire est libérée à la fermeture.
+- Un onglet **Réglages** en français : choix du modèle, du disque, de la mémoire et de la longueur de texte.
+- Si l'IA ne démarre pas, retour automatique aux réglages précédents.
+- En option, des questions sur un **dossier de documents**, avec les sources citées. Le service de recherche n'est pas fourni.
+- En option, la mise en pause d'Ollama pendant l'usage.
+
+## Le PC utilisé
+
+Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-Flash-Next IQ3_XXS (177 milliards de paramètres) : 60 à 82 tokens par seconde mesurés sur des réponses courtes, ouverture en une minute environ.
+
+## À savoir avant d'installer
+
+- Version 0.1, essayée sur ce seul PC. L'installation sur un autre PC n'a pas encore été essayée.
+- Environ 120 Go libres pour le modèle.
+- Comme toute IA, elle peut se tromper : vérifier les réponses importantes.
 
 ## Installation
 
@@ -60,6 +70,10 @@ Malo-IA\
 ## Confidentialité
 
 La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans le dossier `fenetre`. Internet sert à télécharger les modèles.
+
+## Origine
+
+Projet personnel d'Hélio, écrit avec l'aide d'une IA, sans lien avec les auteurs de Strata. Strata fait tourner le modèle ; Malo-IA y ajoute la fenêtre, les réglages et la gestion de la mémoire.
 
 ## Licence
 
