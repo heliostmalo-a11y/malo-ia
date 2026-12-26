@@ -6,7 +6,7 @@ Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur
 
 **Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
-**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.3.0/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 12 à 76 Go selon le PC.
+**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.4.0/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 12 à 76 Go selon le PC.
 
 ![Fenêtre de Malo-IA : une question en français et la réponse de l'IA](docs/capture.png)
 
@@ -18,6 +18,7 @@ Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur
 - En option, la lecture d'images : photo ou capture jointe avec le trombone (réglage « Lecture des images », environ 6 secondes par image sur le PC utilisé).
 - En option, des questions sur un **dossier de documents**, avec les sources citées. Le service de recherche n'est pas fourni.
 - En option, la **recherche Internet** en lecture seule : un bouton, éteint à chaque ouverture et bloqué dès qu'un dossier de documents sert. Wikipédia sans compte ; tout le web avec une clé [Tavily](https://www.tavily.com).
+- En option, un **agent dans PowerShell** : la commande `malo` lit, écrit et corrige les fichiers d'un dossier, avec votre accord.
 - En option, la mise en pause d'Ollama pendant l'usage.
 
 ## Captures
@@ -59,12 +60,33 @@ Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-F
 
 Il faut Windows 11, une carte NVIDIA et, sur un SSD, environ 135 Go libres pour la grande IA ou 25 Go pour la petite.
 
-1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.3.0/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
+1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.4.0/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
 2. À la première ouverture, Malo-IA contrôle le PC, propose l'IA qui convient, puis la télécharge avec son moteur. Le téléchargement reprend après une coupure.
 
 L'installateur n'est pas signé : Windows peut afficher « éditeur inconnu ». L'IA garde sa propre licence, à accepter avant le téléchargement.
 
 Si les fichiers de l'IA sont déjà sur un disque, le bouton « L'IA est déjà sur un disque… » les copie au lieu de les télécharger.
+
+### L'agent dans PowerShell
+
+Il utilise [Claude Code](https://claude.com/claude-code), un logiciel d'Anthropic à installer à part. C'est l'IA locale qui répond : aucun compte n'est nécessaire. Dans PowerShell :
+
+```powershell
+irm https://claude.ai/install.ps1 | iex
+```
+
+Ouvrir ensuite une nouvelle fenêtre PowerShell, aller dans un dossier de travail et lancer la commande :
+
+```powershell
+cd D:\MonProjet
+malo
+```
+
+- Malo-IA s'ouvre toute seule si elle est fermée.
+- L'agent lit les fichiers du dossier sans demander. Il demande l'accord avant de les modifier ou de lancer une commande : lire ce qu'il propose avant d'accepter.
+- Il refuse de démarrer à la racine d'un disque ou dans le dossier personnel. Les fichiers `.env` lui sont interdits.
+- La configuration habituelle de Claude Code n'est pas modifiée. Malo-IA range la sienne, avec les conversations de l'agent, dans son dossier `agent`.
+- Une IA locale se trompe plus souvent qu'un grand service en ligne : commencer par de petites tâches, sur une copie des fichiers importants.
 
 ### Installation à la main
 
@@ -91,7 +113,7 @@ New-Item -ItemType Directory -Force $env:LOCALAPPDATA, $env:APPDATA | Out-Null
 Avec le Python 3.13 de python.org, les modules de `requirements.txt` et Inno Setup 6 :
 
 ```powershell
-python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.3.0
+python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.4.0
 ```
 
 ### Dossiers
@@ -105,6 +127,8 @@ Malo-IA\
   models\ packs\  modèle
   etat\         réglages, journal
   fenetre\      données de la fenêtre, avec les conversations
+  agent\        réglages et conversations de l'agent
+  commande\     commande malo
 ```
 
 ## Configuration
@@ -120,7 +144,7 @@ Malo-IA\
 
 ## Confidentialité
 
-La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans le dossier `fenetre`. Internet sert à télécharger le moteur et les modèles.
+La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans les dossiers `fenetre` et `agent`. Internet sert à télécharger le moteur et les modèles.
 
 Quand le bouton de recherche est allumé, les mots cherchés partent vers Wikipédia, ou vers Tavily si le fichier `.env`, à côté de `app`, contient `TAVILY_API_KEY=…`. L'IA peut chercher et lire des pages, rien d'autre. La recherche est refusée si un dossier de documents est choisi ou si la conversation en contient des extraits.
 

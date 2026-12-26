@@ -8,6 +8,7 @@
 
 ; Créés par Malo-IA et Strata après l'installation.
 #define Donnees "models|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
+#define Conversations "fenetre|agent"
 
 [Setup]
 AppId={#Ident}
@@ -19,6 +20,7 @@ DefaultDirName={sd}\{#Nom}
 AppendDefaultDirName=yes
 DisableDirPage=no
 DisableProgramGroupPage=yes
+ChangesEnvironment=yes
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
@@ -39,7 +41,7 @@ AppMutex=Malo_IA
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"
 
 [Messages]
-fr.SelectDirLabel3=Choisissez un disque rapide (SSD NVMe) avec environ 135 Go libres : l'IA sera téléchargée au même endroit.
+fr.SelectDirLabel3=Choisissez un disque rapide (SSD NVMe) avec 25 à 135 Go libres selon l'IA : elle sera téléchargée au même endroit.
 
 [InstallDelete]
 ; Mise à jour : repartir de programmes propres. L'IA, les réglages et les conversations ne sont pas ici.
@@ -59,6 +61,7 @@ Filename: "{app}\python\pythonw.exe"; Parameters: "-X utf8 ""{app}\app\malo_ia.p
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\app"
+Type: filesandordirs; Name: "{app}\commande"
 Type: filesandordirs; Name: "{app}\terminal\current"
 Type: files; Name: "{app}\LICENCES.txt"
 Type: dirifempty; Name: "{app}\terminal"
@@ -84,7 +87,7 @@ begin
   if FindFirst(AddBackslash(D) + '*', R) then
   try
     repeat
-      if (R.Name <> '.') and (R.Name <> '..') and ((Pos('|' + Lowercase(R.Name) + '|', '|{#Donnees}|fenetre|config.json|.env|') = 0) or not DirExists(AddBackslash(D) + 'etat')) then
+      if (R.Name <> '.') and (R.Name <> '..') and ((Pos('|' + Lowercase(R.Name) + '|', '|{#Donnees}|{#Conversations}|config.json|.env|') = 0) or not DirExists(AddBackslash(D) + 'etat')) then
         Result := False;
     until not FindNext(R);
   finally
@@ -156,15 +159,50 @@ begin
   Result := SuppressibleMsgBox(Texte, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, Defaut) = IDYES;
 end;
 
+// Ajoute ou retire le dossier de la commande « malo » dans le PATH de l'utilisateur, sans toucher au reste.
+procedure ReglerPath(Ajouter: Boolean);
+var
+  P, D: String;
+  I: Integer;
+begin
+  D := ExpandConstant('{app}\commande');
+  P := '';
+  if not RegQueryStringValue(HKCU, 'Environment', 'Path', P) and RegValueExists(HKCU, 'Environment', 'Path') then
+    Exit;
+  I := Pos(';' + Uppercase(D) + ';', ';' + Uppercase(P) + ';');
+  if Ajouter and (I = 0) then
+  begin
+    if (P <> '') and (P[Length(P)] <> ';') then
+      P := P + ';';
+    RegWriteExpandStringValue(HKCU, 'Environment', 'Path', P + D);
+  end
+  else if not Ajouter and (I > 0) then
+  begin
+    if I > 1 then
+      Delete(P, I - 1, Length(D) + 1)
+    else
+      Delete(P, 1, Length(D) + 1);
+    RegWriteExpandStringValue(HKCU, 'Environment', 'Path', P);
+  end;
+end;
+
+procedure CurStepChanged(Etape: TSetupStep);
+begin
+  if Etape = ssPostInstall then
+    ReglerPath(True);
+end;
+
 procedure CurUninstallStepChanged(Etape: TUninstallStep);
 begin
+  if Etape = usUninstall then
+    ReglerPath(False);
   if Etape <> usPostUninstall then
     Exit;
   if DirExists(ExpandConstant('{app}\models')) then
-    if Demander('Supprimer aussi l''IA téléchargée (environ 80 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation. Une copie rangée sur un autre disque ne sera pas supprimée.') then
+    if Demander('Supprimer aussi l''IA téléchargée (12 à 80 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation. Une copie rangée sur un autre disque ne sera pas supprimée.') then
       Effacer('{#Donnees}');
-  if DirExists(ExpandConstant('{app}\fenetre')) then
+  if DirExists(ExpandConstant('{app}\fenetre')) or DirExists(ExpandConstant('{app}\agent')) then
     if Demander('Supprimer aussi vos conversations ? Cette suppression est définitive.') then
-      Effacer('fenetre');
+      Effacer('{#Conversations}');
   RemoveDir(ExpandConstant('{app}'));
 end;

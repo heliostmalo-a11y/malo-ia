@@ -1,0 +1,158 @@
+"""Commande « malo » : Claude Code branché sur l'IA locale de Malo-IA, avec sa propre configuration.
+
+Les variables ne valent que pour ce lancement : le Claude habituel de l'utilisateur n'est pas modifié.
+"""
+
+import json
+import os
+import pathlib
+import shutil
+import subprocess
+import sys
+import time
+import urllib.request
+
+import psutil
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import config  # noqa: E402
+
+ADRESSE = "http://127.0.0.1:%d" % config.C["port_page"]
+DOSSIER = config.BASE / "agent"
+PROGRAMME = config.APP / "malo_ia.pyw"
+ICONES = (
+    pathlib.Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / (config.NOM + ".lnk"),
+    pathlib.Path.home() / "Desktop" / (config.NOM + ".lnk"),
+)
+INSTALLER_CLAUDE = "irm https://claude.ai/install.ps1 | iex"
+OUTILS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep"
+ATTENTE_OUVERTURE = 240
+# Imposé à chaque lancement : Claude Code propose de rendre le mode automatique permanent, or une IA locale juge mal les risques.
+MODE = "manual"
+CONSIGNES = """# Consignes de l'agent Malo-IA
+
+- Réponds toujours en français, brièvement.
+- Le PC est sous Windows 11 : utilise des commandes PowerShell.
+- Lis un fichier avant de le modifier. Ne modifie que ce qui est demandé.
+- Avant de supprimer, déplacer ou écraser un fichier, dis lequel et attends l'accord.
+- Après une modification, vérifie le résultat et dis honnêtement s'il est bon.
+- Si tu ne sais pas, dis-le. N'invente ni commande, ni fichier, ni résultat.
+"""
+
+
+def pret():
+    try:
+        with urllib.request.urlopen(ADRESSE + "/health", timeout=3) as r:
+            return r.status == 200
+    except OSError:
+        return False
+
+
+def ouvrir_malo():
+    icone = next((i for i in ICONES if i.is_file()), None)
+    if not icone:
+        return False
+    print("Malo-IA est fermée : je l'ouvre (une minute ou plus)…", flush=True)
+    # Par l'Explorateur : lancée d'ici, Malo-IA se refermerait avec la commande.
+    subprocess.run(["explorer.exe", str(icone)])
+    debut = time.time()
+    while time.time() - debut < ATTENTE_OUVERTURE:
+        if pret():
+            return True
+        if time.time() - debut > 15 and not malo_lancee():
+            return False
+        time.sleep(2)
+    return False
+
+
+def malo_lancee():
+    for p in psutil.process_iter(["name", "cmdline"]):
+        if (p.info["name"] or "").lower().startswith("python") and any(str(a).lower() == str(PROGRAMME).lower() for a in p.info["cmdline"] or []):
+            return True
+    return False
+
+
+def preparer(dossier=DOSSIER):
+    """Configuration propre à l'agent. Les fichiers déjà présents sont gardés : l'utilisateur peut les adapter."""
+    dossier.mkdir(parents=True, exist_ok=True)
+    for nom, contenu in (
+        ("CLAUDE.md", CONSIGNES),
+        (".claude.json", json.dumps({"hasCompletedOnboarding": True, "hasSeenAutoDefaultNudge": True, "theme": "dark"})),
+        ("settings.json", json.dumps({"permissions": {"defaultMode": "default", "deny": ["Read(**/.env)", "Read(**/.credentials.json)"]}}, indent=1)),
+    ):
+        if not (dossier / nom).exists():
+            (dossier / nom).write_text(contenu, encoding="utf-8")
+
+
+def environnement(contexte, dossier=DOSSIER):
+    e = {k: v for k, v in os.environ.items() if not k.startswith(("ANTHROPIC_", "CLAUDE_CODE_", "CLAUDECODE"))}
+    e.update(
+        CLAUDE_CONFIG_DIR=str(dossier),
+        ANTHROPIC_BASE_URL=ADRESSE,
+        ANTHROPIC_AUTH_TOKEN="local",  # exigé par Claude Code, ignoré par le moteur
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC="1",
+        DISABLE_AUTOUPDATER="1",
+        DISABLE_TELEMETRY="1",
+        CLAUDE_CODE_USE_POWERSHELL_TOOL="1",
+        CLAUDE_CODE_MAX_CONTEXT_TOKENS=str(contexte),
+        CLAUDE_CODE_MAX_OUTPUT_TOKENS=str(min(8192, contexte // 4)),
+    )
+    for k in ("ANTHROPIC_MODEL", "ANTHROPIC_SMALL_FAST_MODEL", "ANTHROPIC_DEFAULT_SONNET_MODEL", "ANTHROPIC_DEFAULT_OPUS_MODEL", "ANTHROPIC_DEFAULT_HAIKU_MODEL"):
+        e[k] = "malo-ia"
+    return e
+
+
+def modele_charge():
+    try:
+        with urllib.request.urlopen(ADRESSE + "/v1/models", timeout=5) as r:
+            return str(json.load(r)["data"][0]["id"])
+    except (OSError, ValueError, KeyError, IndexError):
+        return "inconnu"
+
+
+def commande(claude, options, modele="inconnu"):
+    # Sans cette phrase, le modèle répète le texte de Claude Code et se présente comme Claude.
+    identite = (
+        "Identité : tu es Malo-IA, une IA locale qui tourne sur ce PC, sans service en ligne. Ton modèle est %s. "
+        "Claude Code est seulement le logiciel qui t'affiche : tu n'es pas Claude et tu n'es pas fait par Anthropic. "
+        "Si on te demande ton nom ou ton modèle, réponds cela."
+    ) % modele
+    return [claude, "--tools", OUTILS, "--strict-mcp-config", "--no-chrome", "--permission-mode", MODE, "--append-system-prompt", identite, *options]
+
+
+def contexte_actuel():
+    try:
+        return int(json.loads((config.BASE / "etat" / "reglages.json").read_text(encoding="utf-8"))["contexte"].rstrip("k")) * 1024
+    except (OSError, ValueError, KeyError):
+        return 65536
+
+
+def trouver_claude():
+    # Juste après son installation, Claude Code n'est pas toujours dans le PATH.
+    seul = pathlib.Path.home() / ".local" / "bin" / "claude.exe"
+    return shutil.which("claude") or (str(seul) if seul.is_file() else None)
+
+
+def main():
+    ici = pathlib.Path.cwd()
+    if ici == pathlib.Path(ici.anchor) or ici == pathlib.Path.home():
+        print("Placez-vous d'abord dans le dossier de travail, par exemple :  cd D:\\MonProjet")
+        print("Lancé ici, l'agent aurait accès à tout le disque ou à tout votre dossier personnel.")
+        return 2
+    claude = trouver_claude()
+    if not claude:
+        print("Il manque Claude Code, le logiciel gratuit qui sert d'agent. Aucun compte n'est nécessaire avec l'IA locale.")
+        print("Pour l'installer, collez cette ligne dans PowerShell, puis relancez malo :\n\n    " + INSTALLER_CLAUDE + "\n")
+        return 3
+    if not pret() and not ouvrir_malo():
+        print("Malo-IA ne répond pas. Ouvrez-la avec son icône, puis recommencez.")
+        return 4
+    preparer()
+    return subprocess.run(commande(claude, sys.argv[1:], modele_charge()), env=environnement(contexte_actuel())).returncode
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)

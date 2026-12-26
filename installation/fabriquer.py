@@ -109,6 +109,8 @@ def main():
             if n.split("/")[0] not in HORS_DEPOT:
                 z.extract(n, contenu / "app")
     shutil.copytree(a.terminal.resolve(), contenu / "terminal" / "current", ignore=sans())
+    (contenu / "commande").mkdir()
+    shutil.copy2(DEPOT / "installation" / "malo.cmd", contenu / "commande" / ("malo-essai.cmd" if a.essai else "malo.cmd"))
     entete = "%s %s\n\nCe programme installe Malo-IA, Python et le terminal Strata. L'IA est téléchargée ensuite, avec sa propre licence.\n\n" % ("Malo-IA", a.version)
     # Marque UTF-8 : sans elle, l'installateur lirait les accents de travers.
     (contenu / "LICENCES.txt").write_text(

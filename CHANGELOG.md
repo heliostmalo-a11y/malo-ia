@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0 - 2026-12-26 (version d'essai)
+
+- Commande `malo` : dans PowerShell, l'IA locale lit, écrit et corrige les fichiers d'un dossier, en demandant l'accord avant chaque modification. Elle utilise Claude Code, à installer à part, avec une configuration séparée.
+
 ## 0.3.0 - 2026-12-26 (version d'essai)
 
 - PC moins puissants : une petite IA (Inkling-2-Mini, 12 Go) est proposée à partir de 6 Go de carte NVIDIA et 16 Go de mémoire.
