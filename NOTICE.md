@@ -44,4 +44,4 @@ Python 3.13, Python Software Foundation, licence PSF.
 
 ## Modèles
 
-Chaque modèle garde la licence de ses auteurs. Qwen3.8-Flash-Next : Qwen Community License 1.0, https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+Chaque modèle garde la licence de ses auteurs. Qwen3.8-Flash-Next : Qwen Community License 1.0, https://huggingface.co/Qwen/Qwen3.8-Flash-Next. Inkling-2-Mini, de Thinking Machines : Apache 2.0, https://huggingface.co/thinkingmachines/Inkling-2-Mini
