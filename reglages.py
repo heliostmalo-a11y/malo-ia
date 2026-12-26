@@ -139,6 +139,12 @@ def valider(n):
     entier(r, "reserve_vram", 0, 8000, "Mémoire vidéo laissée libre")
     entier(r, "cache_conv", 0, 6000, "Mémoire des conversations")
     entier(r, "extraits", 4, 30, "Nombre d'extraits")
+    if r["famille"] == "ollama":
+        import moteur_ollama
+
+        maxi = moteur_ollama.EXTRAITS_POUR_8K * int(r["contexte"][:-1]) // 8
+        if r["extraits"] > maxi:
+            raise Refus("Avec cette longueur de texte, cette IA peut lire %d extraits au plus." % maxi)
     entier(r, "alerte_ram", 4, 60, "Alerte mémoire")
     r["question_nuit"] = bool(r["question_nuit"])
     lignes_avance(r["avance"])

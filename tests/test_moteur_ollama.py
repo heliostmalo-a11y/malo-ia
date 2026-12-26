@@ -116,7 +116,17 @@ def test_internet_seulement_si_permis_et_limite(ollama, monkeypatch):
     ollama.recus.clear()
     ollama.reponses[:] = [[appel, FIN]] * M.TOURS_INTERNET + [dire("Fin")]
     assert texte(M.repondre({"messages": question("Prix ?"), "strata_mcp": True})) == "Fin" and "tools" not in ollama.recus[-1]
-    assert M.executer("effacer", {}) == ("Outil inconnu.", False)
+    assert M.executer("effacer", {}, 10) == ("Outil inconnu.", False)
+
+
+def test_internet_ne_remplit_pas_la_conversation(ollama, monkeypatch):
+    appel = {"message": {"content": "", "tool_calls": [{"function": {"name": "lire_page", "arguments": {"adresse": "x"}}}]}}
+    monkeypatch.setitem(M.recherche().FONCTIONS, "lire_page", (lambda a: "p" * 9000, "adresse"))
+    ollama.reponses[:] = [[appel, FIN], [appel, FIN], dire("Fin")]
+    monkeypatch.setattr(M, "part_carte", 0.8)
+    s = texte(M.repondre({"messages": question("Prix ?"), "strata_mcp": True}))
+    assert s == "Fin" + M.HORS_CARTE % 80 and "tools" not in ollama.recus[-1]
+    assert M.longueur(ollama.recus[-1]["messages"]) <= M.contexte * M.PART_QUESTION
 
 
 def test_page_complete(ollama, monkeypatch, tmp_path):
@@ -212,6 +222,9 @@ def test_reglages_de_la_petite_ia_rapide(monkeypatch, tmp_path):
     assert (r["famille"], r["contexte"], r["extraits"]) == ("ollama", "8k", 6)
     with pytest.raises(R.Refus):
         R.valider(dict(r, contexte="64k"))
+    with pytest.raises(R.Refus, match="6 extraits"):
+        R.valider(dict(r, extraits=16))
+    assert R.valider(dict(r, extraits=12, contexte="16k"))["extraits"] == 12
     assert R.pieces(fiche) == [] and P.fichiers_du_modele(tmp_path, P.RAPIDE) == []
 
 

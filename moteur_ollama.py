@@ -42,9 +42,14 @@ CONTEXTES = [8192, 16384, 32768]
 PART_QUESTION = 0.75  # le reste de la mémoire de conversation est gardé pour la réponse
 CARACTERES_PAR_MOT = 3  # estimation prudente pour du français
 TOURS_INTERNET = 3
+PLACE_MINIMALE_INTERNET = 1500  # caractères ; en dessous, un résultat ne servirait à rien
+EXTRAITS_POUR_8K = 6
 DEBUT_COUPE = "\n\n---\n*Conversation longue : le début n'est plus relu.*"
 REPONSE_COUPEE = "\n\n---\n*Réponse coupée : la mémoire de la conversation est pleine. Ouvrez une nouvelle conversation, ou augmentez « Longueur de texte retenue » dans Réglages.*"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2"}
+HORS_CARTE = "\n\n---\n*L'IA ne tient pas entière sur la carte graphique (%d %%) : elle est ralentie. Fermez les logiciels qui utilisent la carte, ou réduisez « Longueur de texte retenue » dans Réglages.*"
+# Même protection que la page d'origine : le contenu écrit par l'IA ne peut pas ouvrir une autre page.
+PROTECTION = "frame-src 'none'"
 # Cette IA ne propose pas de réflexion réglable : le choix de la page resterait sans effet.
 STYLE = b"<style>#thinking-field,#show-thinking-row{display:none!important}</style></head>"
 
@@ -52,6 +57,7 @@ serveur = page = travail = None
 port = contexte = 0
 capacites = []
 version = ""
+part_carte = 1.0
 charge = False
 verrou = threading.Lock()
 direct = {"etat": "idle"}
@@ -303,12 +309,13 @@ def arreter_serveur():
 
 def charger():
     """Met l'IA en mémoire et note où elle est : une part hors de la carte ralentit fortement les réponses."""
-    global charge
+    global charge, part_carte
     t = time.time()
     appeler("/api/generate", {"model": MODELE, "keep_alive": -1, "options": {"num_ctx": contexte}})
     charge = True
     m = (appeler("/api/ps").get("models") or [{}])[0]
     total, carte = m.get("size") or 0, m.get("size_vram") or 0
+    part_carte = carte / total if total else 1.0
     R.journal("ollama : %s, %.1f Go dont %.1f sur la carte, contexte %s, %.0f s" % (MODELE, total / 1e9, carte / 1e9, m.get("context_length"), time.time() - t))
     return total, carte
 
@@ -429,14 +436,19 @@ def outils_internet():
     return [{"type": "function", "function": {"name": o["name"], "description": o["description"], "parameters": o["inputSchema"]}} for o in recherche().outils()]
 
 
-def executer(nom, arguments):
-    """(texte, réussi) d'un outil Internet. Le texte est borné pour laisser de la place à la réponse."""
+def place_restante(messages):
+    """Caractères encore disponibles sans entamer la place gardée pour la réponse."""
+    return int((contexte * PART_QUESTION - longueur(messages)) * CARACTERES_PAR_MOT)
+
+
+def executer(nom, arguments, place):
+    """(texte, réussi) d'un outil Internet, coupé à la place disponible."""
     recherche_web = recherche()
     if nom not in recherche_web.FONCTIONS:
         return "Outil inconnu.", False
     f, champ = recherche_web.FONCTIONS[nom]
     try:
-        return f((arguments or {}).get(champ))[:contexte], True
+        return f((arguments or {}).get(champ))[: max(place, 0)], True
     except recherche_web.Erreur as e:
         return str(e), False
     except Exception as e:  # une page mal formée ne doit pas arrêter la réponse
@@ -487,7 +499,7 @@ def repondre(corps):
         demande = {"model": MODELE, "stream": True, "keep_alive": -1, "truncate": False, "shift": False, "options": options(corps), "messages": messages}
         if "thinking" in capacites:
             demande["think"] = False
-        if internet and tour < TOURS_INTERNET:
+        if internet and tour < TOURS_INTERNET and place_restante(messages) > PLACE_MINIMALE_INTERNET:
             demande["tools"] = outils_internet()
         texte, appels, debut = "", [], time.time()
         while True:
@@ -526,13 +538,15 @@ def repondre(corps):
             nom, arguments = str(f.get("name")), f.get("arguments") or {}
             ident, t = "outil-%d-%d-%d" % (debut, tour, n), time.time()
             yield "outil", {"event": "call", "id": ident, "name": nom, "server": "internet", "tool": nom, "arguments": arguments, "round": tour + 1}
-            resultat, ok = executer(nom, arguments)
+            resultat, ok = executer(nom, arguments, place_restante(messages))
             yield "outil", {"event": "result", "id": ident, "name": nom, "text": resultat, "ok": ok, "chars": len(resultat), "ms": int((time.time() - t) * 1000)}
             messages.append({"role": "tool", "tool_name": nom, "content": resultat})
     if fin == "length" and not corps.get("max_tokens"):
         yield "texte", REPONSE_COUPEE
     elif coupe:
         yield "texte", DEBUT_COUPE
+    if part_carte < 0.99:
+        yield "texte", HORS_CARTE % (part_carte * 100)
     yield "fin", {"finish_reason": "length" if fin == "length" else "stop", "usage": {"prompt_tokens": lus, "completion_tokens": ecrits, "total_tokens": lus + ecrits}}
 
 
@@ -545,7 +559,7 @@ def mesures(toutes=False):
     ecoule = time.time() - d["premier"] if d.get("premier") else 0
     vitesse = round(d["ecrits"] / ecoule, 1) if ecoule > 0.3 else None
     return {
-        "engine": {"model": MODELE, "max_context": contexte, "images": "vision" in capacites, "version": version + " (Ollama)", "kv": "int8", "gen": 1},
+        "engine": {"model": MODELE, "max_context": contexte, "images": "vision" in capacites, "version": version + " (Ollama)", "kv": "int8" if part_carte >= 0.99 else None, "gen": 1},
         "live": {
             "state": d["etat"] if charge or actif else "unloaded", "queued": 0, "phase": None, "prompt_tokens": None, "prompt_read": None, "prompt_total": None,
             "generated": d.get("ecrits") if actif else None, "max_tokens": None, "elapsed_s": round(time.time() - d["debut"], 1) if actif else None,
@@ -584,8 +598,10 @@ class Page(BaseHTTPRequestHandler):
     def log_message(s, *a):
         pass
 
-    def envoyer(s, code, octets, genre="application/json; charset=utf-8"):
+    def envoyer(s, code, octets, genre="application/json; charset=utf-8", protege=False):
         s.send_response(code)
+        if protege:
+            s.send_header("Content-Security-Policy", PROTECTION)
         s.send_header("Content-Type", genre)
         s.send_header("Content-Length", str(len(octets)))
         s.send_header("Cache-Control", "no-cache")
@@ -615,7 +631,7 @@ class Page(BaseHTTPRequestHandler):
         octets = f.read_bytes()
         if nom == "index.html":
             octets = octets.replace(b"</head>", STYLE, 1)
-        s.envoyer(200, octets, TYPES[f.suffix] + ("" if f.suffix == ".woff2" else "; charset=utf-8"))
+        s.envoyer(200, octets, TYPES[f.suffix] + ("" if f.suffix == ".woff2" else "; charset=utf-8"), nom == "index.html")
 
     def do_GET(s):
         if not s.garde():
