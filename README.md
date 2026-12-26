@@ -86,6 +86,7 @@ malo
 - L'agent lit les fichiers du dossier sans demander. Il demande l'accord avant de les modifier ou de lancer une commande : lire ce qu'il propose avant d'accepter.
 - Il refuse de démarrer à la racine d'un disque ou dans le dossier personnel. Les fichiers `.env` lui sont interdits.
 - La configuration habituelle de Claude Code n'est pas modifiée. Malo-IA range la sienne, avec les conversations de l'agent, dans son dossier `agent`.
+- Essais, sur le PC ci-dessus : un petit programme corrigé et vérifié en 22 secondes avec la grande IA, en une minute environ avec la petite, mémoire de la carte volontairement réduite. Sur un PC modeste, compter une à deux minutes par demande, ou plus.
 - Une IA locale se trompe plus souvent qu'un grand service en ligne : commencer par de petites tâches, sur une copie des fichiers importants.
 
 ### Installation à la main
