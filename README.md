@@ -17,6 +17,20 @@ Malo-IA ouvre une fenêtre de discussion en français avec une grande IA install
 - En option, des questions sur un **dossier de documents**, avec les sources citées. Le service de recherche n'est pas fourni.
 - En option, la mise en pause d'Ollama pendant l'usage.
 
+## Captures
+
+**Réglages** : où le modèle est rangé et ce qui est chargé en mémoire.
+
+![Onglet Réglages : les disques, la mémoire du PC et la carte graphique](docs/reglages.png)
+
+**Moniteur** : la vitesse, la mémoire et la température en direct. Ici, une réponse de 7 455 tokens à 71,3 tokens par seconde.
+
+![Onglet Moniteur : vitesse, carte graphique, mémoire et dernières demandes](docs/moniteur.png)
+
+**À propos** : le modèle, le moteur et le PC. Les onglets Moniteur et À propos viennent de Strata et sont encore en partie en anglais.
+
+![Onglet À propos : modèle, moteur et matériel](docs/a-propos.png)
+
 ## Le PC utilisé
 
 Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-Flash-Next IQ3_XXS (177 milliards de paramètres) : 60 à 82 tokens par seconde mesurés sur des réponses courtes, ouverture en une minute environ.
