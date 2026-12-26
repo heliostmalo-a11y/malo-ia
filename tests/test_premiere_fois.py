@@ -67,3 +67,27 @@ def test_premiere_fois_seulement_sans_modele(monkeypatch):
         assert P.necessaire() is not installe
     monkeypatch.setattr(R, "catalogue", lambda refaire=False: 1 / 0)
     assert P.necessaire() is False
+
+
+def test_moteur_deja_la_ou_refuse(tmp_path, monkeypatch):
+    monkeypatch.setattr(P.config, "BASE", tmp_path)
+    appels = []
+    monkeypatch.setattr(P, "strata_suivi", lambda *a: appels.append(a))
+    with pytest.raises(R.Refus):
+        P.installer_moteur()
+    assert appels == [("update", "--yes", "--no-control")]
+    (tmp_path / "components" / "engine" / "1").mkdir(parents=True)
+    (tmp_path / "components" / "engine" / "1" / "strata.exe").touch()
+    P.installer_moteur()
+    assert len(appels) == 1
+
+
+def test_accelerateur_facultatif(tmp_path, monkeypatch):
+    monkeypatch.setattr(P.config, "BASE", tmp_path)
+
+    def echec(*a):
+        raise R.Refus("hors ligne")
+
+    monkeypatch.setattr(P, "strata_suivi", echec)
+    P.installer_accelerateur("IQ3_XXS")
+    assert not P.accelerateur_present()

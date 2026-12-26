@@ -1,7 +1,9 @@
 """Première ouverture : contrôle du PC, puis téléchargement de l'IA. Une installation interrompue reprend où elle s'était arrêtée."""
 
+import json
 import pathlib
 import re
+import subprocess
 import threading
 import time
 import tkinter as tk
@@ -22,15 +24,23 @@ RAM_LEGER, VRAM_LEGER = 30, 7
 LICENCE = "https://huggingface.co/Qwen/Qwen3.8-Flash-Next"
 WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 GO = 1e9
+JOUR = 86400  # au-delà, la vitesse mesurée ne veut encore rien dire
 FOND, TEXTE, DISCRET = "#1e1f22", "#ffffff", "#a8adb4"
 COULEURS = {"ok": "#3ddc97", "attention": "#ffc53d", "bloquant": "#ff6b6b"}
 SIGNES = {"ok": "✓", "attention": "!", "bloquant": "✕"}
 ETAPES = (
+    ("engine ", "Moteur Strata installé"),
+    ("downloading engine", "Téléchargement du moteur Strata"),
+    ("reading the signed", "Recherche du moteur Strata"),
+    ("unpacking", "Installation du moteur Strata"),
+    ("checking the package", "Vérification du moteur Strata"),
+    ("test-starting", "Essai du moteur Strata"),
+    ("switching", "Installation du moteur Strata"),
     ("checking", "Vérification du PC"),
     ("python packages", "Outils du moteur"),
     ("the strata engine", "Téléchargement du moteur Strata"),
     ("downloading", "Téléchargement de l'IA"),
-    ("preparing", "Préparation de l'IA pour ce PC (plusieurs minutes)"),
+    ("preparing", "Préparation de l'IA pour ce PC (parfois quelques minutes)"),
     ("writing", "Derniers réglages"),
 )
 
@@ -102,6 +112,70 @@ def etape_francais(texte):
     return t
 
 
+def moteur_present():
+    return any((config.BASE / "components" / "engine").glob("*/strata.exe"))
+
+
+def accelerateur_present():
+    return any((config.BASE / "dflash2").glob("*.pack"))
+
+
+def strata_suivi(*arguments):
+    """Lance une commande Strata et reporte sa progression. Lève R.Refus si elle échoue, R.Arrete si l'utilisateur interrompt."""
+    p = subprocess.Popen(
+        ["cmd", "/c", R.STRATA, *arguments, "--output", "jsonl"],
+        env=R.ENV, creationflags=R.NW, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace",
+    )  # fmt: skip
+
+    def veille():
+        while p.poll() is None:
+            if R.stop.wait(0.5):
+                try:
+                    for e in [*psutil.Process(p.pid).children(recursive=True), p]:
+                        e.kill()
+                except psutil.Error:
+                    pass
+                return
+
+    threading.Thread(target=veille, daemon=True).start()
+    dernier = ""
+    for ligne in p.stdout:
+        try:
+            j = json.loads(ligne)
+        except ValueError:
+            dernier = ligne.strip() or dernier
+            continue
+        if j.get("event") == "progress":
+            R.tache.update(fait=j.get("done") or j.get("done_bytes") or 0, total=j.get("total") or j.get("total_bytes") or 0)
+        elif j.get("message"):
+            dernier = str(j["message"])
+            R.tache.update(detail=dernier[:120], fait=0, total=0)
+    code = p.wait()
+    if R.stop.is_set():
+        raise R.Arrete()
+    if code:
+        R.journal("premiere ouverture", arguments[0], code, dernier[:300])
+        raise R.Refus("Échec : " + dernier[:200])
+
+
+def installer_moteur():
+    if not moteur_present():
+        strata_suivi("update", "--yes", "--no-control")
+        if not moteur_present():
+            raise R.Refus("Le moteur Strata n'a pas pu être installé pour cette carte graphique.")
+
+
+def installer_accelerateur(modele):
+    # Facultatif : sans lui, l'IA répond juste, mais plus lentement.
+    if accelerateur_present():
+        return
+    try:
+        strata_suivi("drafting", "fetch", "--data-dir", str(config.BASE), "--family", FAMILLE, "--model", modele, "--mode", "dflash2")
+    except R.Refus as e:
+        R.journal("accelerateur absent", str(e))
+
+
 def fichiers_du_modele(dossier, modele):
     """Les fichiers complets du modèle trouvés dans un dossier (trois niveaux au plus), ou une liste vide s'il en manque."""
     motif = re.compile(r"(.*%s)-(\d{5})-of-(\d{5})\.gguf$" % re.escape(modele), re.I)
@@ -149,7 +223,7 @@ def duree(s):
 class Fenetre:
     def __init__(s):
         s.fini = s.occupe = False
-        s.suite = None
+        s.suite = []
         s.mesures = []
         s.r = r = tk.Tk()
         r.title("Installation de " + config.NOM)
@@ -260,15 +334,44 @@ class Fenetre:
         return True
 
     def telecharger(s):
-        if not s.pret():
-            return
-        x = s.modeles[s.choix.get()]
+        if s.pret():
+            s.enchainer([])
+
+    def enchainer(s, avant):
+        """Moteur d'abord : s'il ne convient pas à la carte, inutile de télécharger l'IA."""
+        m = s.modeles[s.choix.get()]["modele"]
+        s.suite = [
+            lambda: R.lancer("Moteur", installer_moteur),
+            *avant,
+            lambda: R.telecharger(FAMILLE, m, R.LOCAL.upper()),
+            lambda: R.lancer("Accélérateur", lambda: installer_accelerateur(m)),
+        ]
+        s.occupe, s.mesures = True, []
+        s.vider(s.boutons)
+        s.activer_choix("disabled")
+        s.barre.pack(fill="x")
+        s.bouton("Interrompre", s.interrompre)
+        s.etape_suivante()
+
+    def etape_suivante(s):
         try:
-            R.telecharger(FAMILLE, x["modele"], R.LOCAL.upper())
+            s.suite.pop(0)()
         except R.Refus as e:
-            s.message(str(e), "bloquant")
-            return
-        s.suivre(None)
+            s.abandonner(str(e))
+
+    def activer_choix(s, etat):
+        for w in s.zone.winfo_children():
+            for v in [w, *w.winfo_children()]:
+                if isinstance(v, (tk.Radiobutton, tk.Checkbutton)):
+                    v.config(state=etat)
+
+    def abandonner(s, raison):
+        s.occupe = False
+        s.message(raison, "attention")
+        s.barre.pack_forget()
+        s.activer_choix("normal")
+        s.vider(s.boutons)
+        s.boutons_depart()
 
     def depuis_disque(s):
         if not s.pret():
@@ -284,18 +387,7 @@ class Fenetre:
         if s.disque["libre"] < place_necessaire(x) + s.disque["marge"]:
             s.message("Pas assez de place sur %s." % R.LOCAL.upper(), "bloquant")
             return
-        R.lancer("Copie", lambda: copier_fichiers(sources, x["dossier"]))
-        s.suivre(s.telecharger)
-
-    def suivre(s, suite):
-        s.suite, s.occupe, s.mesures = suite, True, []
-        s.vider(s.boutons)
-        for w in s.zone.winfo_children():
-            for v in [w, *w.winfo_children()]:
-                if isinstance(v, (tk.Radiobutton, tk.Checkbutton)):
-                    v.config(state="disabled")
-        s.barre.pack(fill="x")
-        s.bouton("Interrompre", s.interrompre)
+        s.enchainer([lambda: R.lancer("Copie", lambda: copier_fichiers(sources, x["dossier"]))])
 
     def interrompre(s):
         R.stop.set()
@@ -307,7 +399,7 @@ class Fenetre:
             if R.stop.is_set():
                 return
             fait, total = t.get("fait") or 0, t.get("total") or 0
-            ligne = etape_francais(t.get("detail")) or "Préparation…"
+            ligne = etape_francais(t.get("detail")) or t.get("titre") or "Préparation…"
             n = time.time()
             if s.mesures and (s.mesures[-1][2] != ligne or fait < s.mesures[-1][1]):
                 s.mesures = []
@@ -316,27 +408,23 @@ class Fenetre:
                 s.barre["value"] = 1000 * fait / total
                 ligne += "\n%.1f Go sur %.1f" % (fait / GO, total / GO)
                 dt, df = n - s.mesures[0][0], fait - s.mesures[0][1]
-                if dt > 4 and df > 0:
-                    ligne += ", %.0f Mo/s, encore %s environ" % (df / dt / 1e6, duree((total - fait) * dt / df))
+                reste = (total - fait) * dt / df if dt > 4 and df > 0 else JOUR
+                if reste < JOUR:
+                    ligne += ", %.0f Mo/s, encore %s environ" % (df / dt / 1e6, duree(reste))
             s.message(ligne)
             return
-        s.occupe = False
-        if t["etat"] == "fini" and s.suite:
-            s.suite()
-        elif t["etat"] == "fini":
-            s.terminer()
+        if t["etat"] != "fini":
+            s.abandonner(t.get("detail") or "Installation interrompue.")
+        elif s.suite:
+            s.barre["value"] = 0
+            s.etape_suivante()
         else:
-            s.message(t.get("detail") or "Installation interrompue.", "attention")
-            s.barre.pack_forget()
-            for w in s.zone.winfo_children():
-                for v in [w, *w.winfo_children()]:
-                    if isinstance(v, (tk.Radiobutton, tk.Checkbutton)):
-                        v.config(state="normal")
-            s.boutons_depart()
+            s.occupe = False
+            s.terminer()
 
     def terminer(s):
         m = s.choix.get()
-        r = dict(R.lire(), famille=FAMILLE, modele=m)
+        r = dict(R.lire(), famille=FAMILLE, modele=m, brouillon="auto" if accelerateur_present() else "off")
         if m == LEGER:
             r.update(experts="auto", alerte_ram=max(10, min(60, round(s.modeles[m]["ram"]) + 3)))
         R.ecrire(r)

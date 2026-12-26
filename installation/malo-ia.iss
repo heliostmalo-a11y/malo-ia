@@ -57,6 +57,7 @@ Filename: "{app}\python\pythonw.exe"; Parameters: "-X utf8 ""{app}\app\malo_ia.p
 Type: filesandordirs; Name: "{app}\python"
 Type: filesandordirs; Name: "{app}\app"
 Type: filesandordirs; Name: "{app}\terminal\current"
+Type: files; Name: "{app}\LICENCES.txt"
 Type: dirifempty; Name: "{app}\terminal"
 Type: dirifempty; Name: "{app}"
 
@@ -140,15 +141,26 @@ begin
   end;
 end;
 
+// En désinstallation silencieuse, rien de personnel n'est effacé, sauf avec /TOUT=oui.
+function Demander(Texte: String): Boolean;
+var
+  Defaut: Integer;
+begin
+  Defaut := IDNO;
+  if ExpandConstant('{param:TOUT|non}') = 'oui' then
+    Defaut := IDYES;
+  Result := SuppressibleMsgBox(Texte, mbConfirmation, MB_YESNO or MB_DEFBUTTON2, Defaut) = IDYES;
+end;
+
 procedure CurUninstallStepChanged(Etape: TUninstallStep);
 begin
   if Etape <> usPostUninstall then
     Exit;
   if DirExists(ExpandConstant('{app}\models')) then
-    if SuppressibleMsgBox('Supprimer aussi l''IA téléchargée (plus de 100 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+    if Demander('Supprimer aussi l''IA téléchargée (environ 80 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation. Une copie rangée sur un autre disque ne sera pas supprimée.') then
       Effacer('models|packs|mtp|dflash2|components|conversation-spill|etat');
   if DirExists(ExpandConstant('{app}\fenetre')) then
-    if SuppressibleMsgBox('Supprimer aussi vos conversations ? Cette suppression est définitive.', mbConfirmation, MB_YESNO or MB_DEFBUTTON2, IDNO) = IDYES then
+    if Demander('Supprimer aussi vos conversations ? Cette suppression est définitive.') then
       Effacer('fenetre');
   RemoveDir(ExpandConstant('{app}'));
 end;
