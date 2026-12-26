@@ -6,7 +6,7 @@ Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur
 
 **Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
-**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.4.1/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 12 à 76 Go selon le PC.
+**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.5.0/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 5 à 76 Go selon le PC.
 
 ![Fenêtre de Malo-IA : une question en français et la réponse de l'IA](docs/capture.png)
 
@@ -50,7 +50,7 @@ Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-F
 | Grande ([Qwen3.8-Flash-Next](https://huggingface.co/Qwen/Qwen3.8-Flash-Next)) | 177 milliards | 6 milliards | 360 Go | 76 Go |
 | Petite ([Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini)) | 26,4 milliards | 3,4 milliards, en trois passages | 20 Go | 10,5 Go |
 
-Aucune des deux ne tient entièrement sur la carte graphique prévue pour elle (16 Go et 6 Go). Trois choses les rendent utilisables :
+Aucune de ces deux IA ne tient entièrement sur la carte graphique prévue pour elle (16 Go et 6 Go). Trois choses les rendent utilisables :
 
 - **Le partage.** Une partie de l'IA va sur la carte graphique, le reste dans la mémoire du PC, et le processeur aide au calcul. C'est le travail de Strata.
 - **Le type d'IA.** Elle est faite de nombreux « experts » et n'en réveille que quelques-uns pour chaque mot. Une IA de même taille qui utiliserait tout à chaque mot serait beaucoup plus lente.
@@ -66,17 +66,20 @@ D'autres logiciels savent aussi partager une IA entre la carte et la mémoire. I
 |---|---|---|---|---|
 | Grande (Qwen3.8-Flash-Next IQ3_XXS) | 16 Go | 64 Go | 76 Go | sur le PC ci-dessus |
 | Grande allégée (Q2_0) | 8 Go | 32 Go | 66 Go | aucun |
+| Petite et rapide ([Qwen3-VL 4B](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct)) | 6 Go | 16 Go | 5 Go avec son moteur | sur le PC ci-dessus seulement |
 | Petite (Inkling-2-Mini SQ-10) | 6 Go | 16 Go | 12 Go | sur un portable (voir dessous) |
 
-- La petite IA a été essayée sur un portable RTX 4050 6 Go et 16 Go de mémoire : elle fonctionne, mais lentement, 1,3 à 2,5 tokens par seconde.
-- La petite IA sait moins de choses et se trompe plus souvent. Avec 16 Go de mémoire, fermer les autres logiciels.
+- La petite IA rapide (4 milliards de paramètres) est conseillée pour une carte de 6 Go : elle en occupe environ 4,6, donc elle devrait y tenir entièrement. Elle lit les images et cherche sur Internet, mais retient environ 12 pages et sait moins de choses. Sa vitesse sur un portable reste à mesurer.
+- Elle utilise [Ollama](https://github.com/ollama/ollama) (licence MIT), dans un serveur séparé. Un Ollama déjà installé garde ses modèles et ses réglages.
+- La petite IA Inkling a été essayée sur un portable RTX 4050 6 Go et 16 Go de mémoire : elle fonctionne, mais lentement, 1,3 à 2,5 tokens par seconde.
+- Les petites IA savent moins de choses et se trompent plus souvent. Avec 16 Go de mémoire, fermer les autres logiciels.
 - Comme toute IA, elle peut se tromper : vérifier les réponses importantes.
 
 ## Installation
 
-Il faut Windows 11, une carte NVIDIA avec un pilote 576.02 ou plus récent et, sur un SSD, environ 135 Go libres pour la grande IA ou 25 Go pour la petite.
+Il faut Windows 11, une carte NVIDIA avec un pilote 576.02 ou plus récent et, sur un SSD, environ 135 Go libres pour la grande IA, 25 Go pour la petite, ou 15 Go pour la petite rapide.
 
-1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.4.1/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
+1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.5.0/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
 2. À la première ouverture, Malo-IA contrôle le PC, propose l'IA qui convient, puis la télécharge avec son moteur. Le téléchargement reprend après une coupure. Si quelque chose bloque, la fenêtre dit ce qui ne va pas, pourquoi et quoi faire.
 
 L'installateur n'est pas signé : Windows peut afficher « éditeur inconnu ». L'IA garde sa propre licence, à accepter avant le téléchargement.
@@ -103,6 +106,7 @@ malo
 - Il refuse de démarrer à la racine d'un disque ou dans le dossier personnel. Les fichiers `.env` lui sont interdits.
 - La configuration habituelle de Claude Code n'est pas modifiée. Malo-IA range la sienne, avec les conversations de l'agent, dans son dossier `agent`.
 - Essais, sur le PC ci-dessus : un petit programme corrigé et vérifié en 22 secondes avec la grande IA, en une minute environ avec la petite, mémoire de la carte volontairement réduite. Sur un PC modeste, compter une à deux minutes par demande, ou plus.
+- La commande `malo` ne fonctionne pas avec la petite IA rapide.
 - Une IA locale se trompe plus souvent qu'un grand service en ligne : commencer par de petites tâches, sur une copie des fichiers importants.
 
 ### Installation à la main
@@ -130,7 +134,7 @@ New-Item -ItemType Directory -Force $env:LOCALAPPDATA, $env:APPDATA | Out-Null
 Avec le Python 3.13 de python.org, les modules de `requirements.txt` et Inno Setup 6 :
 
 ```powershell
-python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.4.1
+python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.5.0
 ```
 
 ### Dossiers

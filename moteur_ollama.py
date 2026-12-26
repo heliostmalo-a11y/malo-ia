@@ -484,7 +484,7 @@ def noter(bilan, debut):
     del demandes[:-200]
     for k, v in (("requests", 1), ("prompt_tokens", entree), ("output_tokens", sortie), ("prompt_ms", lecture), ("decode_ms", ecriture)):
         totaux[k] += v
-    R.journal("ollama : %d mots lus, %d écrits, %.1f par seconde" % (entree, sortie, vitesse))
+    R.journal("ollama : %d mots lus, %d écrits, %.1f par seconde, %.1f s en tout" % (entree, sortie, vitesse, time.time() - debut))
 
 
 def repondre(corps):
