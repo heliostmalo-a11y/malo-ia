@@ -66,8 +66,9 @@ D'autres logiciels savent aussi partager une IA entre la carte et la mémoire. I
 |---|---|---|---|---|
 | Grande (Qwen3.8-Flash-Next IQ3_XXS) | 16 Go | 64 Go | 76 Go | sur le PC ci-dessus |
 | Grande allégée (Q2_0) | 8 Go | 32 Go | 66 Go | aucun |
-| Petite (Inkling-2-Mini SQ-10) | 6 Go | 16 Go | 12 Go | sur le PC ci-dessus, mémoire volontairement réduite |
+| Petite (Inkling-2-Mini SQ-10) | 6 Go | 16 Go | 12 Go | sur un portable (voir dessous) |
 
+- La petite IA a été essayée sur un portable RTX 4050 6 Go et 16 Go de mémoire : elle fonctionne, mais lentement, 1,3 à 2,5 tokens par seconde.
 - La petite IA sait moins de choses et se trompe plus souvent. Avec 16 Go de mémoire, fermer les autres logiciels.
 - Comme toute IA, elle peut se tromper : vérifier les réponses importantes.
 
