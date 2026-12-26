@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - non publiée
+
+- Installateur unique pour Windows, avec Python et le terminal Strata.
+- Première ouverture guidée : contrôle du PC, choix de l'IA, téléchargement avec reprise, ou copie depuis un disque.
+- Recherche Internet en lecture seule, éteinte à chaque ouverture et bloquée avec un dossier de documents.
+
 ## 0.1.0 - 2026-12-26
 
 - Première version : fenêtre, onglet Réglages, dossiers de documents en option, configuration par fichier.

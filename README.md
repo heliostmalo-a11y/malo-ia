@@ -2,7 +2,7 @@
 
 <h1 align="center">Malo-IA</h1>
 
-Malo-IA ouvre une fenêtre de discussion en français avec une grande IA installée sur le PC. Les questions, les réponses et les documents restent sur la machine.
+Malo-IA ouvre une fenêtre de discussion en français avec une grande IA installée sur le PC. Les questions, les réponses et les documents restent sur la machine, sauf si vous allumez la recherche Internet.
 
 **Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
@@ -15,6 +15,7 @@ Malo-IA ouvre une fenêtre de discussion en français avec une grande IA install
 - Si l'IA ne démarre pas, retour automatique aux réglages précédents.
 - En option, la lecture d'images : photo ou capture jointe avec le trombone (réglage « Lecture des images », environ 6 secondes par image sur le PC utilisé).
 - En option, des questions sur un **dossier de documents**, avec les sources citées. Le service de recherche n'est pas fourni.
+- En option, la **recherche Internet** en lecture seule : un bouton, éteint à chaque ouverture et bloqué dès qu'un dossier de documents sert. Wikipédia sans compte ; tout le web avec une clé [Tavily](https://www.tavily.com).
 - En option, la mise en pause d'Ollama pendant l'usage.
 
 ## Captures
@@ -47,6 +48,17 @@ Windows 11, carte RTX 5080 16 Go, 64 Go de mémoire, SSD NVMe. Modèle Qwen3.8-F
 
 ## Installation
 
+Il faut Windows 11, une carte NVIDIA et environ 135 Go libres sur un SSD.
+
+1. Lancer `Malo-IA-Installation.exe` et choisir le disque. Python et le terminal Strata sont inclus.
+2. À la première ouverture, Malo-IA contrôle le PC, puis télécharge le moteur et l'IA (76 Go). Le téléchargement reprend après une coupure.
+
+L'installateur n'est pas signé : Windows peut afficher « éditeur inconnu ». L'IA garde sa propre licence, à accepter avant le téléchargement.
+
+Si les fichiers de l'IA sont déjà sur un disque, le bouton « L'IA est déjà sur un disque… » les copie au lieu de les télécharger.
+
+### Installation à la main
+
 Il faut Windows 11 (il contient WebView2), Python 3.13 et les modules de `requirements.txt` (`pip install -r requirements.txt`).
 
 1. Créer un dossier, par exemple `D:\Malo-IA`, et y copier ce dépôt sous le nom `app`.
@@ -64,6 +76,16 @@ $env:STRATA_DATA_DIR = $d; $env:STRATA_HOME = "$d\etat\home"; $env:STRATA_COMPON
 New-Item -ItemType Directory -Force $env:LOCALAPPDATA, $env:APPDATA | Out-Null
 & "$d\terminal\current\bin\strata.cmd" install --family qwen --model IQ3_XXS --data-dir $d --vision no --drafter dflash2 --yes --no-start --no-browser
 ```
+
+### Fabriquer l'installateur
+
+Avec le Python 3.13 de python.org, les modules de `requirements.txt` et Inno Setup 6 :
+
+```powershell
+python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.2.0
+```
+
+### Dossiers
 
 ```
 Malo-IA\
@@ -83,12 +105,15 @@ Malo-IA\
 | `nom` | nom affiché |
 | `port_moteur`, `port_page` | ports locaux |
 | `rag` | service de recherche dans des documents. Il n'est pas fourni : il doit répondre à `/chantiers` et `/recherche`, avec un dossier d'index par affaire |
+| `internet` | `propose: false` retire le bouton de recherche Internet |
 | `ollama` | `suspendre: true` arrête Ollama pendant l'usage, puis le relance |
 | `nuit` | plage horaire réservée à un autre programme |
 
 ## Confidentialité
 
-La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans le dossier `fenetre`. Internet sert à télécharger les modèles.
+La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans le dossier `fenetre`. Internet sert à télécharger le moteur et les modèles.
+
+Quand le bouton de recherche est allumé, les mots cherchés partent vers Wikipédia, ou vers Tavily si le fichier `.env`, à côté de `app`, contient `TAVILY_API_KEY=…`. L'IA peut chercher et lire des pages, rien d'autre. La recherche est refusée si un dossier de documents est choisi ou si la conversation en contient des extraits.
 
 ## Origine
 

@@ -1,6 +1,6 @@
 # Composants tiers
 
-Ce dépôt ne contient ni le moteur ni les modèles. Malo-IA les utilise une fois installés par l'utilisateur.
+Ce dépôt ne contient ni le moteur ni les modèles. L'installateur contient Python et le terminal Strata (sans leurs fichiers de débogage) ; le moteur et les modèles sont téléchargés ensuite.
 
 ## Strata
 
@@ -36,7 +36,11 @@ Copyright Inco AI, licence Apache 2.0. Strata en propose aussi une version modif
 
 ## Fenêtre
 
-pywebview (BSD 3-Clause) et Microsoft Edge WebView2, installés séparément.
+pywebview (BSD 3-Clause) et Microsoft Edge WebView2, fourni par Windows 11.
+
+## Python
+
+Python 3.13, Python Software Foundation, licence PSF.
 
 ## Modèles
 
