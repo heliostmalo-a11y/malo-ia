@@ -2,17 +2,30 @@
 
 WebView2 est utilisé plutôt que Chrome : Chrome relit la liste des appareils USB à chaque branchement, ce qui fait
 redémarrer en boucle certains petits écrans USB (0483:0065) et répète le son de connexion de Windows.
+
+Avec le réglage « Garder l'IA prête », la croix cache la fenêtre au lieu de la fermer : une icône près de l'horloge permet
+de la rouvrir ou de tout fermer, et le délai choisi la ferme pour de bon.
 """
 
 import ctypes
+import json
 import threading
+import urllib.request
 
 import webview
 
 import config
+import reglages
 
 IDENTIFIANT = "MaloIA.Fenetre"
 WM_SETICON, IMAGE_ICON, LR_LOADFROMFILE = 0x80, 1, 0x10
+ATTENTE_INFINIE = 0xFFFFFFFF
+ADRESSE = "http://127.0.0.1:%d" % config.C["port_page"]
+
+K = ctypes.WinDLL("kernel32")
+K.CreateEventW.restype = ctypes.c_void_p
+K.WaitForSingleObject.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
+K.CloseHandle.argtypes = [ctypes.c_void_p]
 
 
 def poser_icone():
@@ -26,12 +39,117 @@ def poser_icone():
             u.SendMessageW(h, WM_SETICON, genre, icone)
 
 
+def ia_prete():
+    try:
+        with urllib.request.urlopen(ADRESSE + "/depart", timeout=2) as r:
+            return json.load(r)["etat"] == "pret"
+    except (OSError, ValueError, KeyError):
+        return False
+
+
+class Gardien:
+    """Décide si la croix ferme ou cache la fenêtre, et tient l'icône près de l'horloge."""
+
+    def __init__(self, fenetre):
+        self.fenetre = fenetre
+        self.pour_de_bon = False
+        self.icone = None
+        self.minuterie = None
+        self.repere = None  # existe tant que la fenêtre est cachée : lu par le lanceur
+
+    def fermeture(self):
+        """Appelé par la croix. Faux : la fermeture est annulée."""
+        minutes = 0 if self.pour_de_bon else reglages.lire()["garder_prete"]
+        if not minutes or not ia_prete():
+            self.retirer_icone()
+            return True
+        self.cacher(minutes)
+        return False
+
+    def cacher(self, minutes):
+        if self.repere:
+            return
+        self.repere = K.CreateEventW(None, True, False, config.SIGNAL_CACHEE)
+        self.fenetre.hide()
+        self.poser_icone_horloge(minutes)
+        self.minuterie = threading.Timer(minutes * 60, self.fermer)
+        self.minuterie.daemon = True
+        self.minuterie.start()
+
+    def ouvrir(self):
+        if self.minuterie:
+            self.minuterie.cancel()
+        self.sur_fenetre(self.retirer_icone)
+        if self.repere:
+            K.CloseHandle(self.repere)
+            self.repere = None
+            self.fenetre.show()
+        else:
+            self.fenetre.restore()
+        self.fenetre.native.Invoke(self._action(self.fenetre.native.Activate))
+
+    def fermer(self):
+        self.pour_de_bon = True
+        self.sur_fenetre(self.retirer_icone)
+        self.fenetre.destroy()
+
+    @staticmethod
+    def _action(f):
+        from System import Action
+
+        return Action(f)
+
+    def sur_fenetre(self, f):
+        self.fenetre.native.Invoke(self._action(f))
+
+    def poser_icone_horloge(self, minutes):
+        import System.Windows.Forms as WF
+        from System.Drawing import Icon
+
+        i = WF.NotifyIcon()
+        i.Icon = Icon(str(config.APP / "malo_ia.ico"))
+        i.Text = config.NOM + " : IA prête"
+        menu = WF.ContextMenuStrip()
+        menu.Items.Add("Ouvrir " + config.NOM).Click += lambda *_: self.en_fond(self.ouvrir)
+        menu.Items.Add("Fermer et libérer la mémoire").Click += lambda *_: self.en_fond(self.fermer)
+        i.ContextMenuStrip = menu
+        i.DoubleClick += lambda *_: self.en_fond(self.ouvrir)
+        i.Visible = True
+        i.ShowBalloonTip(6000, config.NOM + " reste prête", "Encore %d minutes. Pour libérer la mémoire : clic droit sur cette icône." % minutes, WF.ToolTipIcon(0))
+        self.icone = i
+
+    def retirer_icone(self):
+        if self.icone:
+            self.icone.Visible = False
+            self.icone.Dispose()
+            self.icone = None
+
+    @staticmethod
+    def en_fond(f):
+        threading.Thread(target=f, daemon=True).start()
+
+
+def ecouter(nom, f):
+    evenement = K.CreateEventW(None, False, False, nom)
+
+    def boucle():
+        while K.WaitForSingleObject(evenement, ATTENTE_INFINIE) == 0:
+            f()
+
+    threading.Thread(target=boucle, daemon=True).start()
+
+
 def main():
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(IDENTIFIANT)
     webview.settings["ALLOW_DOWNLOADS"] = True
-    page = "http://127.0.0.1:%d/?lang=fr" % config.C["port_page"]
-    w = webview.create_window(config.NOM, page, width=1200, height=900, min_size=(700, 500), text_select=True, zoomable=True)
+    w = webview.create_window(
+        config.NOM, ADRESSE + "/?lang=fr", width=1200, height=900, min_size=(700, 500), text_select=True, zoomable=True
+    )
+    g = Gardien(w)
     w.events.shown += lambda: threading.Timer(0.3, poser_icone).start()
+    w.events.closing += g.fermeture
+    ecouter(config.SIGNAL_OUVRIR, g.ouvrir)
+    ecouter(config.SIGNAL_FERMER, g.fermer)
     webview.start(gui="edgechromium", private_mode=False, storage_path=str(config.BASE / "fenetre"))
 
 

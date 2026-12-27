@@ -5,7 +5,9 @@ import json, os, re, time, threading, subprocess, pathlib, hashlib, shutil, ctyp
 from ctypes import wintypes
 import psutil
 import config
+import depart
 import pannes
+import programmes
 
 BASE = config.BASE
 L = config.ETAT
@@ -39,6 +41,7 @@ DEFAUT = {
     "reflexion": "low",
     "alerte_ram": 41,
     "question_nuit": True,
+    "garder_prete": 0,
 }
 MOTEUR_CLES = (
     "famille",
@@ -53,10 +56,12 @@ MOTEUR_CLES = (
     "images",
     "avance",
 )
+GARDER_MAX = 240  # minutes
 moteur = {"etat": "arret", "message": ""}
 tache = {"etat": "libre"}
 attente = None
 a_redemarrer = threading.Event()
+a_relancer = threading.Event()  # « Réessayer » de la page d'attente
 VIT = L / "vitesses.json"
 stop = threading.Event()
 verrou = threading.Lock()
@@ -146,6 +151,7 @@ def valider(n):
         if r["extraits"] > maxi:
             raise Refus("Avec cette longueur de texte, cette IA peut lire %d extraits au plus." % maxi)
     entier(r, "alerte_ram", 4, 60, "Alerte mémoire")
+    entier(r, "garder_prete", 0, GARDER_MAX, "Garder l'IA prête")
     r["question_nuit"] = bool(r["question_nuit"])
     lignes_avance(r["avance"])
     D = {d["lettre"] for d in disques() if d["eligible"]}
@@ -812,6 +818,7 @@ _tailles = {}
 
 
 def etat():
+    depart.mesurer_occupants()
     r = lire()
     D = disques()
     M = catalogue()
@@ -844,6 +851,8 @@ def etat():
         "moteur": dict(moteur),
         "ram": {"total": v.total, "libre": v.available},
         "carte": carte(),
+        "occupants": depart.occupants(),
+        "ollama": bool(config.C["ollama"]["suspendre"]),
         "flash": sorted(FLASH),
         "local": LOCAL,
         "nuit": config.C["nuit"]["usage"] if config.C["nuit"]["actif"] else "",
@@ -852,12 +861,14 @@ def etat():
 
 def suivi():
     v = psutil.virtual_memory()
-    return {"tache": dict(tache), "moteur": dict(moteur), "ram": {"total": v.total, "libre": v.available}, "carte": carte()}
+    return {"tache": dict(tache), "moteur": dict(moteur), "ram": {"total": v.total, "libre": v.available}, "carte": carte(), "occupants": depart.occupants()}
 
 
 def api(methode, ch, corps):
     try:
         if methode == "GET":
+            if ch == "/reglages/programmes":
+                return 200, {"programmes": programmes.lister()}
             return 200, (etat() if ch == "/reglages/etat" else suivi() if ch == "/reglages/suivi" else None)
         j = json.loads(corps or b"{}")
         if ch == "/reglages/appliquer":
@@ -877,6 +888,11 @@ def api(methode, ch, corps):
         if ch == "/reglages/mesurer":
             mesurer(j.get("disque"))
             return 200, {"ok": True}
+        if ch == "/reglages/fermer":
+            journal("programme ferme a la demande", os.path.basename(str(j.get("cle"))), "force" if j.get("forcer") is True else "")
+            r = programmes.fermer(str(j.get("cle")), j.get("forcer") is True)
+            depart.mesurer_occupants()
+            return 200, r
         if ch == "/reglages/annuler":
             stop.set()
             return 200, {"ok": True}
@@ -887,5 +903,5 @@ def api(methode, ch, corps):
             _tailles.clear()
             return 200, {"ok": True}
         return 404, {"erreur": "inconnu"}
-    except Refus as e:
+    except (Refus, programmes.Refus) as e:
         return 409, {"erreur": str(e)}

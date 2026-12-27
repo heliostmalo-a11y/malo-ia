@@ -1,6 +1,6 @@
 # Ouvre le modele dans une fenetre, suspend Ollama pendant l'usage si demande, remet tout en place a la fermeture.
 import os, sys, time, json, ctypes, socket, subprocess, threading, urllib.request, pathlib, datetime, traceback
-import psutil, tkinter as tk
+import psutil
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 try:
@@ -21,7 +21,11 @@ OLLAMA = C["ollama"]["programme"] or os.path.join(os.environ["LOCALAPPDATA"], r"
 ETAT = L / "ollama_etat.json"
 NW = subprocess.CREATE_NO_WINDOW
 TITRE = config.NOM
-import moteur_ollama, moteur_savante, passerelle, premiere_fois, reglages as R
+MEMOIRE_REFUSEE = "pinned-memory-exhausted"
+ANNULE = 99
+annule = threading.Event()
+lancement = {"commande": None}
+import depart, moteur_ollama, moteur_savante, passerelle, premiere_fois, programmes, reglages as R
 
 # Le moteur range son etat sous LOCALAPPDATA et APPDATA : le garder dans notre dossier, separe de toute autre installation.
 ENV = dict(
@@ -141,9 +145,31 @@ def relancer():
 
 
 def strata(*a, t=300):
-    return subprocess.run(
-        ["cmd", "/c", STRATA, *a], env=ENV, creationflags=NW, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=t
+    commande = ["cmd", "/c", STRATA, *a]
+    p = subprocess.Popen(
+        commande, env=ENV, creationflags=NW, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace"
     )
+    if a[-1] != "--stop":
+        lancement["commande"] = p
+    try:
+        sortie, erreur = p.communicate(timeout=t)
+    except subprocess.TimeoutExpired:
+        arreter_commande(p)
+        raise
+    return subprocess.CompletedProcess(commande, p.returncode, sortie, erreur)
+
+
+def arreter_commande(p):
+    try:
+        L = [*psutil.Process(p.pid).children(recursive=True), psutil.Process(p.pid)]
+    except psutil.Error:
+        return
+    for x in L:
+        try:
+            x.terminate()
+        except psutil.Error:
+            pass
+    psutil.wait_procs(L, timeout=5)
 
 
 def agrandir_reserve(gio=44):
@@ -201,18 +227,26 @@ def demarrer_savante(regl):
         brancher_internet(regl)
     except (OSError, ValueError) as e:
         log("connecteur internet non branche", e)
+    if annule.is_set():
+        return subprocess.CompletedProcess([], ANNULE, "", "")
+    depart.prevoir(moteur_savante.FAMILLE)
     r = moteur_savante.demarrer(regl)
     if r.returncode:
         log("petite ia savante", r.stderr[-700:])
+    else:
+        depart.noter_duree(moteur_savante.FAMILLE)
     return r
 
 
 def demarrer(regl=None):
     regl = regl or R.lire()
     if regl["famille"] == moteur_ollama.FAMILLE:
+        depart.prevoir(moteur_ollama.FAMILLE)
         r = moteur_ollama.demarrer(regl)
         if r.returncode:
             log("ollama", r.stderr[-700:])
+        else:
+            depart.noter_duree(moteur_ollama.FAMILLE)
         return r
     if regl["famille"] == moteur_savante.FAMILLE:
         return demarrer_savante(regl)
@@ -220,7 +254,11 @@ def demarrer(regl=None):
         brancher_internet(regl)
     except (OSError, ValueError) as e:
         log("connecteur internet non branche", e)
+    installation = (R.fiche(regl["famille"], regl["modele"]) or {}).get("config")
     for essai in (1, 2, 3):
+        if annule.is_set():
+            break
+        depart.marquer()
         if regl["famille"] in R.FLASH and regl["experts"] == "ram":
             agrandir_reserve()
         elif regl["famille"] == "inkling-2-mini":
@@ -229,25 +267,71 @@ def demarrer(regl=None):
         part = R.part_memoire(regl, libre)
         if part:
             log("memoire libre", round(libre, 1), "Gio ; repartition", " ".join(part[1::2]))
-        r = strata(*R.arguments(regl, PORT), *part, t=1500 if regl["images"] != "off" else 600)
+        arguments = [*R.arguments(regl, PORT), *part]  # la repartition fait partie de la demande : si elle change, depart complet
+        profil = depart.profil_direct(arguments, installation)
+        debut = time.time()
+        if profil:
+            r = strata("runtime", "start", "--profile", profil, "--wait", "600", t=660)
+        else:
+            r = strata(*arguments, t=1500 if regl["images"] != "off" else 600)
         if r.returncode == 0:
+            log("depart", "direct" if profil else "complet", "%.0f s" % (time.time() - debut))
+            if not profil:
+                try:
+                    depart.retenir(arguments, installation)
+                except (OSError, ValueError) as e:
+                    log("depart direct non retenu", repr(e)[:200])
             return r
+        if annule.is_set():
+            break
+        # Le manque de memoire reservable est passager ; toute autre panne redemande un depart complet.
+        if profil and MEMOIRE_REFUSEE not in r.stdout + r.stderr:
+            depart.oublier()
         log("essai", essai, "echec", (r.stdout + r.stderr)[-700:])
         strata("launch", "--stop", t=60)
         time.sleep(5)
-    return r
+    return r if not annule.is_set() else subprocess.CompletedProcess([], ANNULE, "", "annule")
 
 
 def ouvrir():
     regl = R.lire()
+    R.moteur.update(etat="chargement", message="Préparation de la carte graphique…")
+    suspendre()
+    R.moteur.update(message="")
     try:
         R.placer(regl)
     except R.Refus as e:
         log("placement", e)
+        R.moteur.update(etat="panne", message=str(e))
         return subprocess.CompletedProcess([], 9, "", str(e))
     r = demarrer(regl)
-    R.moteur.update(etat="pret" if r.returncode == 0 else "arret", message="")
+    if r.returncode == 0:
+        R.moteur.update(etat="pret", message="")
+    else:
+        R.moteur.update(etat="panne", message=expliquer_panne(r.stdout + r.stderr))
     return r
+
+
+def expliquer_panne(texte):
+    if MEMOIRE_REFUSEE in texte or "out of memory" in texte.lower():
+        return "Le PC manque de mémoire. Fermez quelques logiciels, puis réessayez."
+    return "Fermez quelques logiciels, puis réessayez. Le détail est dans " + str(JOURNAL)
+
+
+def charger():
+    # Dans son propre fil : la fenetre est deja ouverte et montre l'avancement.
+    try:
+        depart.marquer(ouverture=True)
+        r = ouvrir()
+        log("chargement code", r.returncode, "RAM libre %.1f" % (psutil.virtual_memory().available / 2**30))
+        if r.returncode == 0 and C["rag"]["actif"]:
+            try:
+                http(passerelle.RAG + "/chantiers", 3)
+            except OSError as e:
+                log("service RAG absent", repr(e)[:120])
+    except Exception:
+        log(traceback.format_exc())
+        R.moteur.update(etat="panne", message=expliquer_panne(""))
 
 
 def redemarrer():
@@ -341,56 +425,56 @@ def rappel_nuit(d):
     return n["actif"] and config.minutes(n["rappel"]) <= m < config.minutes(n["limite"])
 
 
+def signaler(nom):
+    # Previent la fenetre deja ouverte (ou gardee prete). Faux si elle n'existe pas.
+    k = ctypes.WinDLL("kernel32")
+    k.OpenEventW.restype = ctypes.c_void_p
+    k.SetEvent.argtypes = k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.OpenEventW(0x0002, False, nom)
+    if not h:
+        return False
+    ctypes.windll.user32.AllowSetForegroundWindow(-1)
+    k.SetEvent(h)
+    k.CloseHandle(h)
+    return True
+
+
+def fenetre_cachee():
+    k = ctypes.WinDLL("kernel32")
+    k.OpenEventW.restype = ctypes.c_void_p
+    k.CloseHandle.argtypes = [ctypes.c_void_p]
+    h = k.OpenEventW(0x00100000, False, config.SIGNAL_CACHEE)
+    if h:
+        k.CloseHandle(h)
+    return bool(h)
+
+
 def port_pris(p):
     with socket.socket() as s:
         s.settimeout(1)
         return s.connect_ex(("127.0.0.1", p)) == 0
 
 
-class Attente:
-    def __init__(s):
-        s.r = tk.Tk()
-        s.r.title(TITRE)
-        s.r.configure(bg="#1e1f22")
-        s.r.attributes("-topmost", True)
-        s.r.resizable(False, False)
-        w, h = 420, 130
-        s.r.geometry("%dx%d+%d+%d" % (w, h, (s.r.winfo_screenwidth() - w) // 2, (s.r.winfo_screenheight() - h) // 2))
-        s.t = tk.Label(s.r, text="", fg="white", bg="#1e1f22", font=("Segoe UI", 12))
-        s.t.pack(pady=(34, 6))
-        s.c = tk.Label(s.r, text="", fg="#9aa0a6", bg="#1e1f22", font=("Segoe UI", 10))
-        s.c.pack()
-        s.r.protocol("WM_DELETE_WINDOW", lambda: None)
+def plus_gros():
+    try:
+        return ", ".join("%s (%.1f Go)" % (x["nom"], x["ram"] / 2**30) for x in programmes.lister({})[:4]) or "aucun"
+    except Exception as e:  # une aide seulement : ne doit jamais empêcher l'ouverture
+        log("liste des programmes illisible", repr(e)[:200])
+        return "liste illisible"
 
-    def faire(s, texte, f):
-        res = {}
-        s.t.config(text=texte)
-        d = time.time()
 
-        def go():
-            try:
-                res["v"] = f()
-            except Exception as e:
-                res["e"] = e
-
-        th = threading.Thread(target=go, daemon=True)
-        th.start()
-        while th.is_alive():
-            s.c.config(text="%d s" % (time.time() - d))
-            s.r.update()
-            time.sleep(0.1)
-        if "e" in res:
-            raise res["e"]
-        return res["v"]
-
-    def fermer(s):
-        s.r.destroy()
+def arret_ia_gardee(n, bas):
+    """Raison d'arrêter l'IA gardée prête (fenêtre cachée), ou rien."""
+    if nuit(n) or rappel_nuit(n):
+        return "plage de nuit"
+    return "mémoire basse" if bas >= 5 else ""
 
 
 def main():
     m = ctypes.windll.kernel32.CreateMutexW(None, True, "Malo_IA")
     if ctypes.windll.kernel32.GetLastError() == 183:
-        boite("%s est déjà ouvert." % TITRE, 0x40, 8000)
+        if not signaler(config.SIGNAL_OUVRIR):
+            boite("%s est déjà ouvert." % TITRE, 0x40, 8000)
         return
     if port_pris(PORT) or port_pris(passerelle.PORT):
         boite("Une autre version du programme est déjà ouverte. Ferme-la, puis recommence.", 0x30, 15000)
@@ -420,8 +504,8 @@ def main():
         libre < regl["alerte_ram"]
         and "--sans-question" not in sys.argv
         and boite(
-            "Il ne reste que %.0f Go de mémoire libre ; c'est peu pour ce modèle.\nFerme quelques logiciels pour éviter que le PC ralentisse.\n\nContinuer quand même ?"
-            % libre,
+            "Il ne reste que %.0f Go de mémoire libre ; c'est peu pour ce modèle.\nFerme quelques logiciels pour éviter que le PC ralentisse.\n\nLes plus gros : %s.\n\nContinuer quand même ?"
+            % (libre, plus_gros()),
             0x4 | 0x30 | 0x100,
             120000,
         )
@@ -429,39 +513,40 @@ def main():
     ):
         return
     fenetre = None
-    a = None
-    message = None
     fin_ram = None
+    chargement = None
     try:
-        a = Attente()
-        a.faire("Préparation de la carte graphique…", suspendre)
-        r = a.faire("Chargement de l'IA (environ 1 min)…", ouvrir)
-        a.fermer()
-        a = None
-        log("chargement code", r.returncode, "RAM libre %.1f" % (psutil.virtual_memory().available / 2**30))
-        if r.returncode != 0:
-            message = "L'IA n'a pas pu démarrer. Ferme quelques logiciels et réessaie. Le détail est dans " + str(JOURNAL)
-            return
-        try:
-            C["rag"]["actif"] and http(passerelle.RAG + "/chantiers", 3)
-        except Exception as e:
-            log("service RAG absent", repr(e)[:120])
+        R.moteur.update(etat="chargement", message="")
+        depart.mesurer_occupants()
         passerelle.demarrer(log)
-        fin_ram = threading.Event()
-        fil = threading.Thread(target=garder_ram, args=(fin_ram,), daemon=True)
-        fil.start()
         fenetre = subprocess.Popen([sys.executable, "-X", "utf8", str(config.APP / "fenetre.py")])
+        chargement = threading.Thread(target=charger, daemon=True)
+        chargement.start()
         averti = False
         bas = 0
         muet = 0
         while fenetre.poll() is None:
-            time.sleep(2)
+            time.sleep(0.5 if chargement.is_alive() else 2)
+            if chargement.is_alive():
+                continue
+            if R.a_relancer.is_set():
+                R.a_relancer.clear()
+                if R.moteur["etat"] == "panne":
+                    chargement = threading.Thread(target=charger, daemon=True)
+                    chargement.start()
+                    continue
+            if R.moteur["etat"] == "panne":
+                continue
+            if not fin_ram:
+                fin_ram = threading.Event()
+                fil = threading.Thread(target=garder_ram, args=(fin_ram,), daemon=True)
+                fil.start()
             n = datetime.datetime.now()
             if R.a_redemarrer.is_set():
                 redemarrer()
                 muet = 0
                 continue
-            if not averti and rappel_nuit(n):
+            if not averti and rappel_nuit(n) and not fenetre_cachee():
                 averti = True
                 if (
                     boite(
@@ -475,6 +560,9 @@ def main():
                     log("fermeture, plage de nuit")
                     break
             bas = bas + 1 if psutil.virtual_memory().available < 1.5 * 2**30 else 0
+            if fenetre_cachee() and arret_ia_gardee(n, bas):
+                log("IA gardee prete : arret,", arret_ia_gardee(n, bas))
+                break
             if bas == 5:
                 boite("Le PC manque de mémoire. Ferme un logiciel, ou ferme cette fenêtre.", 0x30, 30000)
             muet = 0 if modele_ok() else muet + 1
@@ -483,8 +571,9 @@ def main():
                 boite("L'IA ne répond plus. Ferme la fenêtre puis relance-la.", 0x30, 30000)
     except Exception:
         log(traceback.format_exc())
-        message = "Une erreur est survenue. Le détail est dans " + str(JOURNAL)
+        boite("Une erreur est survenue. Le détail est dans " + str(JOURNAL), 0x10, 120000)
     finally:
+        annule.set()
         R.stop.set()
         for _ in range(20):
             if R.tache["etat"] != "cours":
@@ -493,10 +582,10 @@ def main():
         if fin_ram:
             fin_ram.set()
             fil.join(3)
-        if a:
+        if fenetre and fenetre.poll() is None and signaler(config.SIGNAL_FERMER):
             try:
-                a.fermer()
-            except Exception:
+                fenetre.wait(6)
+            except subprocess.TimeoutExpired:
                 pass
         if fenetre and fenetre.poll() is None:
             for c in psutil.Process(fenetre.pid).children(recursive=True):
@@ -506,14 +595,17 @@ def main():
                     pass
             fenetre.terminate()
         try:
+            if chargement and chargement.is_alive():
+                log("fermeture pendant le chargement")
+                arreter_commande(lancement["commande"]) if lancement["commande"] else None
+                arreter_moteur()
+                chargement.join(15)
             log("arret", arreter_moteur())
         except Exception:
             log(traceback.format_exc())
         if not relancer():
             boite("Ollama n'a pas redémarré. Redémarre le PC pour le relancer.", 0x30, 0)
         log("ferme, RAM libre %.1f" % (psutil.virtual_memory().available / 2**30))
-        if message:
-            boite(message, 0x10, 120000)
 
 
 if __name__ == "__main__":

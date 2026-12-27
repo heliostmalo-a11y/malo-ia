@@ -3,6 +3,7 @@ import html, http.client, json, re, threading, time, unicodedata, urllib.parse, 
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config
+import depart
 import reglages as R
 
 C = config.C
@@ -186,7 +187,11 @@ def enrichir(corps, nom):
 
 
 JS = r"""(()=>{const K="ia.dossier";const f0=window.fetch;let net=false;const PROPOSE=/*INTERNET*/false;
-window.fetch=function(u,o){try{const s=String(u&&u.url||u);if(/v1\/chat\/completions$/.test(s)&&o&&o.body){const d=localStorage.getItem(K)||"";if(d||net){const h=new Headers(o.headers||{});if(d)h.set("X-Dossier",encodeURIComponent(d));else h.set("X-Internet","1");o=Object.assign({},o,{headers:h});}}}catch(e){}return f0.call(this,u,o);};
+const MINI=32;let vu=null;
+function noterPic(m){const n=document.getElementById("ia-modele"),z=document.getElementById("ia-pic");if(!m||!n||!z)return;const nom=n.textContent;if(!vu){try{vu=JSON.parse(sessionStorage.getItem("malo.pic"))}catch(e){}if(!vu||vu.nom!==nom)vu={nom,v:0}}
+const l=m.live||{},L=(m.requests||[]).filter(x=>x.output_tokens>=MINI).map(x=>x.decode_tok_s||0);if(l.state==="generating"&&l.generated>=MINI)L.push(l.tok_s||0);const v=Math.max(vu.v,...L);if(v>vu.v){vu.v=v;sessionStorage.setItem("malo.pic",JSON.stringify(vu))}
+if(vu.v)z.textContent="Pic : "+(vu.v<10?vu.v.toFixed(1).replace(".",","):Math.round(vu.v))+" tokens/s"}
+window.fetch=function(u,o){try{const s=String(u&&u.url||u);if(/v1\/chat\/completions$/.test(s)&&o&&o.body){const d=localStorage.getItem(K)||"";if(d||net){const h=new Headers(o.headers||{});if(d)h.set("X-Dossier",encodeURIComponent(d));else h.set("X-Internet","1");o=Object.assign({},o,{headers:h});}}}catch(e){}const p=f0.call(this,u,o);if(/(^|\/)metrics(\?|$)/.test(String(u&&u.url||u)))p.then(r=>r.ok?r.clone().json():null).then(noterPic).catch(()=>{});return p;};
 async function init(){const h=document.getElementById("sampling-btn");if(!h)return setTimeout(init,300);let b=null;const majNet=()=>{if(!b)return;const d=!!localStorage.getItem(K);if(d)net=false;b.disabled=d;b.setAttribute("aria-pressed",String(net));b.textContent=net?"Internet : oui":"Internet : non";b.title=d?"Internet reste coupé quand un dossier est choisi":net?"L'IA peut chercher sur Internet. Les mots recherchés sortent du PC. Cliquer pour couper.":"Cliquer pour permettre à l'IA de chercher sur Internet";b.style.borderColor=net?"#d97706":"#cfd4da";b.style.fontWeight=net?"600":"400";b.style.opacity=d?".5":"1"};
 if(PROPOSE){b=document.createElement("button");b.type="button";b.id="ia-internet";b.style.cssText="height:34px;border-radius:8px;border:1px solid #cfd4da;padding:0 10px;font:inherit;font-size:13px;background:transparent;color:inherit;cursor:pointer;white-space:nowrap";b.onclick=()=>{net=!net;majNet()};h.after(b);majNet()}
 let L=[];try{L=(await(await f0("dossiers",{cache:"no-store"})).json()).dossiers}catch(e){return}if(!L.length)return;
@@ -194,18 +199,17 @@ const s=document.createElement("select");s.id="ia-dossier";s.title="Dossier inte
 const add=(v,t)=>{const o=document.createElement("option");o.value=v;o.textContent=t;o.style.color="#111";s.append(o)};add("","Sans dossier");for(const n of L)add(n,n==="_Obsidian"?"Mes notes Obsidian":n);
 const c=localStorage.getItem(K)||"";s.value=L.includes(c)?c:"";const maj=()=>{s.style.borderColor=s.value?"#0ab887":"#cfd4da";s.style.fontWeight=s.value?"600":"400"};localStorage.setItem(K,s.value);maj();majNet();
 s.onchange=()=>{localStorage.setItem(K,s.value);maj();majNet()};h.after(s);}
-document.readyState==="loading"?addEventListener("DOMContentLoaded",init):init();})();"""
+const reprendre=()=>{const q=sessionStorage.getItem("malo.question"),z=document.getElementById("input");if(!q)return;if(!z)return setTimeout(reprendre,300);sessionStorage.removeItem("malo.question");if(z.value)return;z.value=q;z.dispatchEvent(new Event("input",{bubbles:true}));z.focus()};
+const debut=()=>{init();setTimeout(reprendre,400)};document.readyState==="loading"?addEventListener("DOMContentLoaded",debut):debut();})();"""
 ONGLET = (
     b'<button class="st-tab" role="tab" id="tab-btn-reglages" aria-controls="view-reglages" aria-selected="false" data-tab="reglages"><svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-settings"/></svg><span>'
     + "Réglages".encode()
     + b"</span></button>"
 )
 VUE = b'<section class="view view--reglages" id="view-reglages" role="tabpanel" aria-labelledby="tab-btn-reglages" hidden></section>'
-ATTENTE = (
-    """<!doctype html><html lang="fr"><meta charset="utf-8"><meta http-equiv="refresh" content="3"><title>"""
-    + NOM_HTML
-    + """</title><body style="font:16px Segoe UI,sans-serif;display:grid;place-items:center;height:90vh;color:#303436">Le modèle démarre, un instant…</body></html>"""
-).encode()
+ATTENTE = (config.APP / "attente.html").read_text(encoding="utf-8").replace("/*NOM*/", NOM_HTML).encode()
+VRAI_NOM = {"polystrata": "(Inkling-2-Mini 26B)", "ollama": "(Qwen3-VL 4B)"}  # ces deux IA portent un nom à nous
+PASTILLE = b'<span class="st-pill" id="pill"'
 MARQUE = ('<span class="st-header__brand"><img src="logo.svg" width="28" height="28" alt=""><span>' + NOM_HTML + "</span></span>").encode()
 APROPOS = (
     """<div class="st-card" style="order:99"><h2 class="card-title">%s</h2><p>Fenêtre, choix des dossiers et réglages : projet %s.</p><p class="muted">Moteur : <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata</a>, © 2026 Niko1221 and the Strata contributors, licence MIT. La petite IA rapide utilise <a href="https://github.com/ollama/ollama" target="_blank" rel="noopener noreferrer">Ollama</a>, © Ollama, licence MIT. La petite IA savante utilise <a href="https://github.com/simplexai-labs/PolyStrata" target="_blank" rel="noopener noreferrer">PolyStrata</a>, © 2026 VecSzn and the PolyStrata contributors, licence MIT. Les modèles gardent la licence de leurs auteurs.</p></div>"""
@@ -238,7 +242,31 @@ def traduire_refus(b):
     return json.dumps({"error": {"type": "invalid_request_error", "message": TROP_LONG}}, ensure_ascii=False).encode()
 
 
+def attente():
+    return ATTENTE.replace(b"/*MODELE*/", html.escape(nom_modele()).encode())
+
+
+def nom_modele():
+    """Nom de l'IA en service, pour l'affichage. Vide si la liste des modèles est illisible."""
+    try:
+        r = R.lire()
+        m = R.fiche(r["famille"], r["modele"])
+        return "%s %s" % (m["titre"], VRAI_NOM.get(m["famille"], m["modele"])) if m else ""
+    except Exception as e:  # un simple affichage : ne doit jamais empêcher la page de s'ouvrir
+        journal("nom du modele illisible", repr(e)[:120])
+        return ""
+
+
+def bandeau():
+    n = html.escape(nom_modele(), quote=True)
+    return (
+        '<span class="ia-modele" id="ia-modele" title="IA utilisée : %s">%s</span><span class="ia-pic" id="ia-pic" '
+        'title="Meilleure vitesse depuis l\'ouverture de la fenêtre">Pic : — tokens/s</span>' % (n, n)
+    ).encode()
+
+
 def habiller(b):
+    b = b.replace(PASTILLE, bandeau() + PASTILLE, 1)
     b = b.replace(b"<title>Strata</title>", b"<title>" + NOM_HTML.encode() + b"</title>", 1).replace(
         b'href="web/favicon.svg"', b'href="logo.svg"', 1
     )
@@ -312,6 +340,17 @@ class H(BaseHTTPRequestHandler):
                 return s.envoyer(
                     200, (config.APP / ch[1:]).read_bytes(), ("text/javascript" if ch.endswith("js") else "text/css") + "; charset=utf-8"
                 )
+            if s.command == "GET" and ch == "/depart":
+                return s.envoyer(200, json.dumps(depart.suivi(R.moteur), ensure_ascii=False).encode())
+            if s.command == "POST" and ch == "/depart/relancer":
+                if not s.headers.get("Origin"):
+                    return s.envoyer(403, b'{"erreur":"refuse"}')
+                R.a_relancer.set()
+                return s.envoyer(200, b'{"ok": true}')
+            if not ch.startswith("/reglages/") and R.moteur["etat"] in ("chargement", "panne"):
+                if s.command == "GET" and ch in ("/", "/index.html"):
+                    return s.envoyer(200, attente(), "text/html; charset=utf-8")
+                return s.envoyer(503, b'{"error":"chargement en cours"}')
             if ch.startswith("/reglages/"):
                 k = int(s.headers.get("Content-Length") or 0)
                 if s.command != "GET" and (not s.headers.get("Origin") or "json" not in (s.headers.get("Content-Type") or "") or k > 50000):
@@ -403,7 +442,7 @@ class H(BaseHTTPRequestHandler):
                 pass
             if isinstance(e, ConnectionRefusedError):
                 try:
-                    s.envoyer(200, ATTENTE, "text/html; charset=utf-8") if s.command == "GET" and ch in ("/", "/index.html") else s.envoyer(
+                    s.envoyer(200, attente(), "text/html; charset=utf-8") if s.command == "GET" and ch in ("/", "/index.html") else s.envoyer(
                         502, b'{"error":"moteur arrete"}'
                     )
                 except Exception:

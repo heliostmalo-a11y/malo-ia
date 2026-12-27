@@ -46,6 +46,10 @@ C = charger()
 NOM = C["nom"]
 BASE = pathlib.Path(C["dossier"]) if C["dossier"] else RACINE
 ETAT = BASE / "etat"
+# Évènements Windows échangés avec la fenêtre.
+SIGNAL_OUVRIR = "Malo_IA_ouvrir"
+SIGNAL_FERMER = "Malo_IA_fermer"
+SIGNAL_CACHEE = "Malo_IA_cachee"  # existe tant que la fenêtre est cachée, IA gardée prête
 
 
 def minutes(heure):

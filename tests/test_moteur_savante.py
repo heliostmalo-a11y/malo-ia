@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 import sys
 import threading
+import types
 import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -83,7 +84,7 @@ def test_installation_complete_malgre_les_coupures(dossier, depot, monkeypatch):
     monkeypatch.setattr(M, "preparer_vocabulaire", lambda: None)
     assert not M.fiche()["installe"] and M.fiche()["telechargement"] > 0
     M.installer()
-    assert M.fiche()["installe"] and M.fiche()["telechargement"] == 0
+    assert M.fiche()["installe"] and M.fiche()["telechargement"] == pytest.approx(sum(s["octets"] for s in (M.SOURCE_IA, M.SOURCE_PROGRAMME, M.SOURCE_NVIDIA)) / 1e9)
     assert sorted(p.name for p in M.NVIDIA.iterdir()) == sorted(M.DLL)
     assert not [p for p in dossier.iterdir() if p.suffix in (".zip", ".part", ".neuf")]
     assert any(debut for _, debut in depot.demandes)  # la suite a été demandée, pas le fichier entier
@@ -132,6 +133,10 @@ def test_reglages_et_options(dossier, monkeypatch):
     with pytest.raises(R.Refus, match="12 extraits"):
         R.valider(dict(r, extraits=16))
     dossier.mkdir()
+    monkeypatch.setattr(M, "ecran_ailleurs", lambda: True)
+    M.ecrire_config(dict(r, avance="STRATA_VRAM_PHYSICAL=0"))
+    assert json.loads(M.CONFIG.read_text(encoding="utf-8"))["env"] == {"STRATA_VRAM_PHYSICAL": "0"}  # le choix de la personne passe avant
+    monkeypatch.setattr(M, "ecran_ailleurs", lambda: False)
     M.ecrire_config(dict(r, avance="threads=6\nSTRATA_ESSAI=1", reserve_vram=100))
     c = json.loads(M.CONFIG.read_text(encoding="utf-8"))
     a = c["args"]
@@ -202,3 +207,9 @@ def test_conversation_trop_longue_en_francais():
     refus = b'{"error": {"message": "request exceeds the context window: prompt (24521 tokens)"}}'
     assert json.loads(passerelle.traduire_refus(refus))["error"]["message"] == passerelle.TROP_LONG
     assert passerelle.traduire_refus(b'{"error": "autre"}') == b'{"error": "autre"}'
+
+
+@pytest.mark.parametrize("sortie, attendu", [("Disabled, No\n", True), ("Enabled, Yes\n", False), ("Disabled, Yes\n", False), ("", False), ("Disabled, No\nEnabled, Yes\n", False)])
+def test_carte_sans_ecran_utilisee_en_entier(monkeypatch, sortie, attendu):
+    monkeypatch.setattr(M.subprocess, "run", lambda *a, **k: types.SimpleNamespace(stdout=sortie))
+    assert M.ecran_ailleurs() is attendu

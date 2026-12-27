@@ -21,7 +21,7 @@ _chargeur.exec_module(malo_ia)
 PAGE = (
     b'<html><head><title>Strata</title><link rel="icon" href="web/favicon.svg"></head><body><header>'
     b'<a class="st-header__brand" href="https://github.com/Niko1221/Strata">\n<svg></svg><span>strata</span></a>'
-    b'<nav class="st-tabs"><button>Chat</button></nav></header><main><div class="about"><div class="about-head"><h1>About</h1>'
+    b'<nav class="st-tabs"><button>Chat</button></nav><span class="st-pill" id="pill" data-state="connecting"></span></header><main><div class="about"><div class="about-head"><h1>About</h1>'
     b"<label>x</label>\n</div></div></main></body></html>"
 )
 
@@ -52,6 +52,19 @@ def test_page_a_notre_nom_avec_credit():
     assert "<span>strata</span>" not in b and "logo.svg" in b
     assert b.count("Niko1221 and the Strata contributors") == 1
     assert "tab-btn-reglages" in b and "reglages.js" in b
+
+
+def test_nom_du_modele_en_haut(monkeypatch):
+    monkeypatch.setattr(reglages, "fiche", lambda f, m: {"famille": "x", "titre": "Petite <IA>", "modele": "Q2"})
+    b = passerelle.habiller(PAGE).decode()
+    assert "Petite &lt;IA&gt; Q2</span>" in b and b.index("ia-modele") < b.index("ia-pic") < b.index('id="pill"')
+    assert "Petite &lt;IA&gt; Q2" in passerelle.attente().decode()
+
+    def panne(f, m):
+        raise OSError("illisible")
+
+    monkeypatch.setattr(reglages, "fiche", panne)
+    assert passerelle.nom_modele() == "" and b"id=\"pill\"" in passerelle.habiller(PAGE)
 
 
 def test_plage_de_nuit(monkeypatch):

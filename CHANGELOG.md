@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.2 - non publiée
+
+- La fenêtre s'ouvre tout de suite et montre l'avancement du chargement. La question peut être écrite pendant l'attente.
+- En haut à droite, à côté d'« Inactif » : le nom de l'IA utilisée et la meilleure vitesse atteinte depuis l'ouverture (« Pic : 113 tokens/s »). Les réponses de moins de 32 tokens ne comptent pas.
+- Grandes IA : ouverture plus courte quand rien n'a changé depuis la dernière fois.
+- Réglages : résumé en haut, liste des programmes en mémoire, option « Garder l'IA prête après fermeture » (éteinte par défaut).
+- Petite IA savante, portables dont l'écran n'est pas branché sur la carte NVIDIA : la mémoire de la carte que Windows laisse de côté est utilisée. Pas encore mesuré sur un portable. Pour l'éteindre : `STRATA_VRAM_PHYSICAL=0` dans les réglages avancés.
+
 ## 0.5.1 - 2026-12-27 (version d'essai)
 
 - PC modestes : une troisième IA, la « petite IA savante » (Inkling-2-Mini, 26 milliards de paramètres), avec le moteur PolyStrata prévu pour les petites cartes. Vitesse à mesurer sur un portable. Elle ne lit pas les images.

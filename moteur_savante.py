@@ -72,16 +72,17 @@ def installe():
 def fiche():
     """Entrée ajoutée à la liste des modèles de Strata, au même format."""
     sources = [(POIDS, SOURCE_IA), (PROGRAMME, SOURCE_PROGRAMME), (nvidia(), SOURCE_NVIDIA)]
+    complet = installe()  # la taille est alors celle sur le disque, sinon ce qui reste à télécharger
     return {
         "famille": FAMILLE,
         "titre": "Petite IA savante",
         "modele": MODELE,
         "tag": MODELE,
         "description": "Inkling-2-Mini avec le moteur PolyStrata. Ne lit pas les images.",
-        "telechargement": sum(s["octets"] for f, s in sources if not (f and f.exists())) / 1e9,
+        "telechargement": sum(s["octets"] for f, s in sources if complet or not (f and f.exists())) / 1e9,
         "ram": 7,
         "verdict": "fits",
-        "installe": installe(),
+        "installe": complet,
         "dossier": str(DOSSIER),
         "config": str(CONFIG),
         "pieces": [],
@@ -155,8 +156,22 @@ def options(regl, carte):
     return a
 
 
+def ecran_ailleurs():
+    """Vrai si aucun écran n'est branché sur la carte NVIDIA, comme sur beaucoup de portables. Faux dans le doute."""
+    try:
+        r = subprocess.run(
+            ["nvidia-smi", "--query-gpu=display_active,display_attached", "--format=csv,noheader"],
+            creationflags=R.NW, capture_output=True, text=True, timeout=8,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return [x.strip() for x in r.stdout.strip().split(",")] == ["Disabled", "No"]
+
+
 def ecrire_config(regl):
     a, e = options(regl, R.carte()), {}
+    if ecran_ailleurs():
+        e["STRATA_VRAM_PHYSICAL"] = "1"  # sinon Windows laisse environ 1 Go de la carte inutilisé
     for ligne in R.lignes_avance(regl["avance"]):
         nom, valeur = ligne.split("=", 1)
         if nom.isupper():
@@ -198,9 +213,9 @@ def demarrer(regl, port=None):
     sortie = config.ETAT / "serveur_savante.log"
     a, k = python_strata(config.APP / "lanceur_savante.py", racine_strata(), "--engine", "strata", "--config", CONFIG, "--host", "127.0.0.1", "--port", port, "--no-api-key")
     with open(sortie, "w", encoding="utf-8") as f:
-        serveur = subprocess.Popen(a, stdout=f, stderr=f, cwd=str(racine_strata()), **k)
-    travail = attacher(serveur)
-    while serveur.poll() is None and time.time() - debut < DELAI_DEMARRAGE:
+        p = serveur = subprocess.Popen(a, stdout=f, stderr=f, cwd=str(racine_strata()), **k)
+    travail = attacher(p)
+    while p.poll() is None and time.time() - debut < DELAI_DEMARRAGE:
         if repond(port):
             R.journal("petite IA savante : prête en %.0f s" % (time.time() - debut))
             return subprocess.CompletedProcess([], 0, "", "")
