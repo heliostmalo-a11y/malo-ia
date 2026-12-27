@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 - non publiée
+## 0.5.1 - 2026-12-27 (version d'essai)
 
 - PC modestes : une troisième IA, la « petite IA savante » (Inkling-2-Mini, 26 milliards de paramètres), avec le moteur PolyStrata prévu pour les petites cartes. Vitesse à mesurer sur un portable. Elle ne lit pas les images.
 - Sur une carte de moins de 10 Go, elle utilise les réglages conseillés par PolyStrata : plus de vitesse, avec une petite perte de précision.
