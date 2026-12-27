@@ -34,6 +34,14 @@ SOFTWARE.
 
 https://github.com/ollama/ollama, Copyright (c) Ollama, licence MIT. Malo-IA lance son propre serveur Ollama, séparé de celui du PC.
 
+## PolyStrata (moteur de la petite IA savante, téléchargé seulement si elle est choisie)
+
+https://github.com/simplexai-labs/PolyStrata, Copyright (c) 2026 Niko1221 and the Strata contributors, Copyright (c) 2026 VecSzn and the PolyStrata contributors, licence MIT (même texte que ci-dessus). Le programme est utilisé sans modification. Le fichier `profil_savante.txt` vient de ce projet (`terminal/data/expert-profile-inkling-mini.txt`).
+
+Ce moteur a besoin de la bibliothèque cuBLAS de NVIDIA. Si elle n'est pas déjà là, elle est téléchargée depuis le paquet `nvidia-cublas` publié par NVIDIA sur PyPI, avec sa licence.
+
+L'IA est la version `UD-Q2_K_XL` d'Inkling-2-Mini préparée par Unsloth (https://huggingface.co/unsloth/Inkling-2-Mini-GGUF), licence Apache 2.0.
+
 ## DFlash2 (accélérateur de réponse, téléchargé par Strata)
 
 Copyright Inco AI, licence Apache 2.0. Strata en propose aussi une version modifiée : voir le fichier `NOTICE.md` fourni avec Strata.

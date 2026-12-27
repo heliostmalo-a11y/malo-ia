@@ -97,7 +97,7 @@ def test_accelerateur_facultatif(tmp_path, monkeypatch):
 def test_petite_ia_proposee_et_reglee(tmp_path, monkeypatch):
     portable = {"nom": "RTX 4050 Laptop GPU", "total": 6141 * 2**20}
     assert niveaux(ram=15.7, carte=portable) == ["ok", "ok", "attention"]
-    assert P.modeles_possibles(61.6, 15.9) == [P.COMPLET, P.LEGER, P.RAPIDE, P.PETIT] and P.modeles_possibles(15.7, 6) == [P.RAPIDE, P.PETIT]
+    assert P.modeles_possibles(61.6, 15.9) == [P.COMPLET, P.LEGER, P.RAPIDE, P.SAVANTE, P.PETIT] and P.modeles_possibles(15.7, 6) == [P.RAPIDE, P.SAVANTE]
     monkeypatch.setattr(P.config, "BASE", tmp_path)
     monkeypatch.setattr(R, "FICHIER", tmp_path / "reglages.json")
     r = P.reglages_de_depart(P.PETIT, 0)
@@ -182,7 +182,7 @@ def _proposition(monkeypatch, tmp_path, reponse, installe=False, famille="inklin
     monkeypatch.setattr(P.R, "catalogue", lambda *a: [{"famille": "ollama", "modele": P.RAPIDE, "installe": installe, "ram": 4}])
     monkeypatch.setattr(P, "accelerateur_present", lambda: False)
     monkeypatch.setattr(P.R, "ecrire", ecrits.append)
-    monkeypatch.setattr(P, "ouvrir", lambda seule=None: fenetres.append(seule) or ouverte)
+    monkeypatch.setattr(P, "ouvrir", lambda proposees=None: fenetres.append(proposees) or ouverte)
     P.proposer_rapide(lambda t: questions.append(t) or reponse)
     return ecrits, questions, fenetres
 
@@ -195,7 +195,7 @@ def test_ia_rapide_installee_puis_choisie(monkeypatch, tmp_path):
 
 def test_ia_rapide_a_telecharger(monkeypatch, tmp_path):
     ecrits, _, fenetres = _proposition(monkeypatch, tmp_path, P.OUI, ouverte=False)
-    assert fenetres == [P.RAPIDE] and not ecrits
+    assert fenetres == [(P.RAPIDE, P.SAVANTE)] and not ecrits
 
 
 def test_ia_rapide_refusee_une_fois_pour_toutes(monkeypatch, tmp_path):

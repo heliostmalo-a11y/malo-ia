@@ -208,9 +208,19 @@ ATTENTE = (
 ).encode()
 MARQUE = ('<span class="st-header__brand"><img src="logo.svg" width="28" height="28" alt=""><span>' + NOM_HTML + "</span></span>").encode()
 APROPOS = (
-    """<div class="st-card" style="order:99"><h2 class="card-title">%s</h2><p>Fenêtre, choix des dossiers et réglages : projet %s.</p><p class="muted">Moteur : <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata</a>, © 2026 Niko1221 and the Strata contributors, licence MIT. La petite IA rapide utilise <a href="https://github.com/ollama/ollama" target="_blank" rel="noopener noreferrer">Ollama</a>, © Ollama, licence MIT. Les modèles gardent la licence de leurs auteurs.</p></div>"""
+    """<div class="st-card" style="order:99"><h2 class="card-title">%s</h2><p>Fenêtre, choix des dossiers et réglages : projet %s.</p><p class="muted">Moteur : <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata</a>, © 2026 Niko1221 and the Strata contributors, licence MIT. La petite IA rapide utilise <a href="https://github.com/ollama/ollama" target="_blank" rel="noopener noreferrer">Ollama</a>, © Ollama, licence MIT. La petite IA savante utilise <a href="https://github.com/simplexai-labs/PolyStrata" target="_blank" rel="noopener noreferrer">PolyStrata</a>, © 2026 VecSzn and the PolyStrata contributors, licence MIT. Les modèles gardent la licence de leurs auteurs.</p></div>"""
     % (NOM_HTML, NOM_HTML)
 ).encode()
+
+
+TROP_LONG = "Cette conversation est trop longue pour la mémoire de l'IA. Ouvrez une nouvelle conversation, ou augmentez « Longueur de texte retenue » dans Réglages."
+
+
+def traduire_refus(b):
+    """Le refus du moteur pour une conversation trop longue, en français. Les autres réponses sont inchangées."""
+    if b"exceeds the context window" not in b:
+        return b
+    return json.dumps({"error": {"type": "invalid_request_error", "message": TROP_LONG}}, ensure_ascii=False).encode()
 
 
 def habiller(b):
@@ -325,6 +335,8 @@ class H(BaseHTTPRequestHandler):
             c = http.client.HTTPConnection("127.0.0.1", MOTEUR, timeout=900)
             c.request(s.command, s.path, corps, h)
             r = c.getresponse()
+            if r.status == 400:
+                return s.envoyer(400, traduire_refus(r.read()))
             page = ch in ("/", "/index.html") and r.status == 200
             if page:
                 b = habiller(r.read())

@@ -2,7 +2,13 @@
 
 ## 0.5.1 - non publiée
 
-- PC modestes : après une mise à jour, Malo-IA propose à l'ouverture de passer à la petite IA rapide si l'IA installée est trop grosse pour la carte. L'ancienne reste installée.
+- PC modestes : une troisième IA, la « petite IA savante » (Inkling-2-Mini, 26 milliards de paramètres), avec le moteur PolyStrata prévu pour les petites cartes. Vitesse à mesurer sur un portable. Elle ne lit pas les images.
+- Sur une carte de moins de 10 Go, elle utilise les réglages conseillés par PolyStrata : plus de vitesse, avec une petite perte de précision.
+- Cette IA demande un pilote NVIDIA 580.65 ou plus récent ; c'est vérifié avant le téléchargement.
+- PC modestes : après une mise à jour, Malo-IA propose à l'ouverture l'une de ces petites IA si celle qui est installée est trop grosse pour la carte. L'ancienne reste installée.
+- L'ancienne version d'Inkling (SQ-10) n'est plus proposée à l'installation sur une carte de 6 Go.
+- Téléchargement des petites IA : après une coupure, il reprend tout seul.
+- Une conversation trop longue est signalée en français.
 
 ## 0.5.0 - 2026-12-26 (version d'essai)
 

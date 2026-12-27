@@ -4,7 +4,6 @@ La page de discussion est celle de Strata, inchangée. Ce module répond à sa p
 Ollama privé : port libre pris au hasard, dossier de modèles à part. Un Ollama déjà ouvert sur le PC n'est ni utilisé ni modifié."""
 
 import ctypes
-import hashlib
 import http.client
 import json
 import os
@@ -17,7 +16,6 @@ import threading
 import time
 import urllib.error
 import urllib.request
-import zipfile
 from ctypes import wintypes
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -25,6 +23,7 @@ import psutil
 
 import config
 import reglages as R
+import telechargement
 
 FAMILLE = "ollama"
 MODELE = config.C["ollama"]["modele"]
@@ -43,7 +42,6 @@ PART_QUESTION = 0.75  # le reste de la mémoire de conversation est gardé pour 
 CARACTERES_PAR_MOT = 3  # estimation prudente pour du français
 TOURS_INTERNET = 3
 PLACE_MINIMALE_INTERNET = 1500  # caractères ; en dessous, un résultat ne servirait à rien
-EXTRAITS_POUR_8K = 6
 DEBUT_COUPE = "\n\n---\n*Conversation longue : le début n'est plus relu.*"
 REPONSE_COUPEE = "\n\n---\n*Réponse coupée : la mémoire de la conversation est pleine. Ouvrez une nouvelle conversation, ou augmentez « Longueur de texte retenue » dans Réglages.*"
 TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2"}
@@ -124,49 +122,8 @@ def fiche():
 
 def telecharger_programme():
     zip_ = DOSSIER / "ollama.zip"
-    neuf = DOSSIER / "programme.neuf"
-    DOSSIER.mkdir(parents=True, exist_ok=True)
-    R.tache.update(detail="Téléchargement du moteur Ollama", fait=0, total=ARCHIVE["octets"])
-    deja = zip_.stat().st_size if zip_.exists() else 0
-    if deja > ARCHIVE["octets"]:
-        zip_.unlink()
-        deja = 0
-    if deja < ARCHIVE["octets"]:
-        q = urllib.request.Request(ARCHIVE["adresse"], headers={"User-Agent": "Malo-IA", "Range": "bytes=%d-" % deja})
-        try:
-            with urllib.request.urlopen(q, timeout=60) as r:
-                reprise = r.status == 206
-                R.tache["fait"] = deja if reprise else 0
-                with open(zip_, "ab" if reprise else "wb") as f:
-                    while bloc := r.read(2**20):
-                        f.write(bloc)
-                        R.avancer(len(bloc))
-        except OSError as e:
-            raise R.echec("could not be downloaded: %s" % e) from None
-    R.tache.update(detail="Vérification du moteur Ollama", fait=0)
-    h = hashlib.sha256()
-    with open(zip_, "rb") as f:
-        while bloc := f.read(2**22):
-            h.update(bloc)
-            R.avancer(len(bloc))
-    if h.hexdigest() != ARCHIVE["sha256"]:
-        if zip_.stat().st_size >= ARCHIVE["octets"]:
-            zip_.unlink()  # abîmé ; s'il est seulement incomplet, il sert à la reprise
-            raise R.echec("hash mismatch")
-        raise R.echec("connection closed before the end")
-    if neuf.exists():
-        shutil.rmtree(neuf)
-    with zipfile.ZipFile(zip_) as z:
-        membres = z.infolist()
-        R.tache.update(detail="Installation du moteur Ollama", fait=0, total=sum(m.file_size for m in membres))
-        for m in membres:
-            z.extract(m, neuf)
-            R.avancer(m.file_size)
-    if not (neuf / "ollama.exe").is_file():
-        raise R.Refus("L'archive d'Ollama n'a pas le contenu attendu.")
-    if PROGRAMME.exists():
-        shutil.rmtree(PROGRAMME)
-    neuf.rename(PROGRAMME)
+    telechargement.recuperer(ARCHIVE, zip_, "du moteur Ollama")
+    telechargement.deballer(zip_, PROGRAMME, "du moteur Ollama")
     zip_.unlink()
 
 

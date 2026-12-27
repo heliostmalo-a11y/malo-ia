@@ -67,17 +67,20 @@ D'autres logiciels savent aussi partager une IA entre la carte et la mémoire. I
 | Grande (Qwen3.8-Flash-Next IQ3_XXS) | 16 Go | 64 Go | 76 Go | sur le PC ci-dessus |
 | Grande allégée (Q2_0) | 8 Go | 32 Go | 66 Go | aucun |
 | Petite et rapide ([Qwen3-VL 4B](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct)) | 6 Go | 16 Go | 5 Go avec son moteur | sur le PC ci-dessus seulement |
-| Petite (Inkling-2-Mini SQ-10) | 6 Go | 16 Go | 12 Go | sur un portable (voir dessous) |
+| Petite et savante (Inkling-2-Mini UD-Q2_K_XL) | 6 Go | 16 Go | 10 Go avec son moteur | sur le PC ci-dessus seulement |
+| Petite, version précise (Inkling-2-Mini SQ-10) | 8 Go | 16 Go | 12 Go | sur un portable (voir dessous) |
 
 - La petite IA rapide (4 milliards de paramètres) est conseillée pour une carte de 6 Go : elle en occupe environ 4,6, donc elle devrait y tenir entièrement. Elle lit les images et cherche sur Internet, mais retient environ 12 pages et sait moins de choses. Sa vitesse sur un portable reste à mesurer.
 - Elle utilise [Ollama](https://github.com/ollama/ollama) (licence MIT), dans un serveur séparé. Un Ollama déjà installé garde ses modèles et ses réglages.
-- La petite IA Inkling a été essayée sur un portable RTX 4050 6 Go et 16 Go de mémoire : elle fonctionne, mais lentement, 1,3 à 2,5 tokens par seconde.
+- La petite IA savante (26 milliards de paramètres) utilise [PolyStrata](https://github.com/simplexai-labs/PolyStrata) (licence MIT), un moteur dérivé de Strata et prévu pour les petites cartes. Sur le PC ci-dessus, en limitant la carte à 5,6 Go : 45 à 120 tokens par seconde. Ce PC est bien plus rapide qu'un portable : la vitesse sur un portable reste à mesurer.
+- Sur une carte de moins de 10 Go, elle utilise des réglages qui gagnent de la vitesse et perdent un peu de précision. Elle ne lit pas les images et demande un pilote NVIDIA 580.65 ou plus récent.
+- La version précise (SQ-10) a été essayée sur un portable RTX 4050 6 Go et 16 Go de mémoire : elle fonctionne, mais lentement, 1,3 à 2,5 tokens par seconde. Elle n'est donc plus proposée à l'installation pour une carte de 6 Go.
 - Les petites IA savent moins de choses et se trompent plus souvent. Avec 16 Go de mémoire, fermer les autres logiciels.
 - Comme toute IA, elle peut se tromper : vérifier les réponses importantes.
 
 ## Installation
 
-Il faut Windows 11, une carte NVIDIA avec un pilote 576.02 ou plus récent et, sur un SSD, environ 135 Go libres pour la grande IA, 25 Go pour la petite, ou 15 Go pour la petite rapide.
+Il faut Windows 11, une carte NVIDIA avec un pilote 576.02 ou plus récent et, sur un SSD, environ 135 Go libres pour la grande IA, 25 Go pour la petite, ou 15 Go pour la petite rapide ou la petite savante.
 
 1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.5.0/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
 2. À la première ouverture, Malo-IA contrôle le PC, propose l'IA qui convient, puis la télécharge avec son moteur. Le téléchargement reprend après une coupure. Si quelque chose bloque, la fenêtre dit ce qui ne va pas, pourquoi et quoi faire.
@@ -106,7 +109,7 @@ malo
 - Il refuse de démarrer à la racine d'un disque ou dans le dossier personnel. Les fichiers `.env` lui sont interdits.
 - La configuration habituelle de Claude Code n'est pas modifiée. Malo-IA range la sienne, avec les conversations de l'agent, dans son dossier `agent`.
 - Essais, sur le PC ci-dessus : un petit programme corrigé et vérifié en 22 secondes avec la grande IA, en une minute environ avec la petite, mémoire de la carte volontairement réduite. Sur un PC modeste, compter une à deux minutes par demande, ou plus.
-- La commande `malo` ne fonctionne pas avec la petite IA rapide.
+- La commande `malo` ne fonctionne pas avec la petite IA rapide. Avec la petite IA savante, elle demande une « Longueur de texte retenue » d'au moins « Moyenne » ; cet usage n'a pas encore été essayé.
 - Une IA locale se trompe plus souvent qu'un grand service en ligne : commencer par de petites tâches, sur une copie des fichiers importants.
 
 ### Installation à la main

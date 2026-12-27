@@ -15,11 +15,12 @@ import psutil
 
 import config
 import moteur_ollama
+import moteur_savante
 import pannes
 import reglages as R
 
 COMPLET, LEGER, PETIT = "IQ3_XXS", "Q2_0", "SQ-10"
-RAPIDE = moteur_ollama.MODELE
+RAPIDE, SAVANTE = moteur_ollama.MODELE, moteur_savante.MODELE
 LICENCE_QWEN = ("Qwen Community License 1.0", "https://huggingface.co/Qwen/Qwen3.8-Flash-Next")
 LICENCE_APACHE = ("Apache 2.0", "https://huggingface.co/thinkingmachines/Inkling-2-Mini")
 LICENCE_RAPIDE = ("Apache 2.0", "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct")
@@ -29,7 +30,8 @@ IAS = {
     COMPLET: {"famille": "qwen", "nom": "Grande IA", "ram": 58, "vram": 15, "licence": LICENCE_QWEN},
     LEGER: {"famille": "qwen", "nom": "Grande IA allégée, moins précise", "ram": 30, "vram": 7, "licence": LICENCE_QWEN},
     RAPIDE: {"famille": moteur_ollama.FAMILLE, "nom": "Petite IA rapide, la moins savante", "ram": 14.5, "vram": 5.5, "licence": LICENCE_RAPIDE},
-    PETIT: {"famille": "inkling-2-mini", "nom": "Petite IA, plus savante mais lente sur une carte de 6 Go", "ram": 14.5, "vram": 5.5, "licence": LICENCE_APACHE},
+    SAVANTE: {"famille": moteur_savante.FAMILLE, "nom": "Petite IA savante, ne lit pas les images", "ram": 14.5, "vram": 5.5, "licence": LICENCE_APACHE},
+    PETIT: {"famille": "inkling-2-mini", "nom": "Petite IA savante, version précise, lente sur une carte de 8 Go", "ram": 14.5, "vram": 7.5, "licence": LICENCE_APACHE},
 }
 WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 GO = 1e9
@@ -63,8 +65,8 @@ OUI, NON = 6, 7  # réponses des boîtes de Windows
 REFUS_RAPIDE = config.ETAT / "ia_rapide_refusee"
 PROPOSITION = (
     "L'IA actuelle est trop grosse pour votre carte graphique : elle écrit lentement.\n\n"
-    "Une IA plus petite est prévue pour cette carte. Elle sait moins de choses et retient environ 12 pages. Téléchargement : 5 Go.\n\n"
-    "Passer à l'IA rapide ? L'ancienne reste installée : vous pourrez y revenir dans les Réglages."
+    "Deux IA sont prévues pour cette carte : une rapide, et une plus savante. Téléchargement : 5 ou 10 Go.\n\n"
+    "Choisir une de ces deux IA ? L'ancienne reste installée : vous pourrez y revenir dans les Réglages."
 )
 
 
@@ -93,10 +95,10 @@ def proposer_rapide(demander):
             REFUS_RAPIDE.touch()
         if reponse != OUI:
             return
-        x = next((x for x in R.catalogue() if x["modele"] == RAPIDE), None)
-        if x and x["installe"]:
-            R.ecrire(reglages_de_depart(RAPIDE, x["ram"]))
-        elif not ouvrir(RAPIDE):
+        x = next((x for x in R.catalogue() if x["modele"] in (RAPIDE, SAVANTE) and x["installe"]), None)
+        if x:
+            R.ecrire(reglages_de_depart(x["modele"], x["ram"]))
+        elif not ouvrir((RAPIDE, SAVANTE)):
             R.journal("ia rapide : installation non terminee, l'ancienne IA est gardee")
     except Exception as e:  # la proposition ne doit jamais empêcher d'ouvrir l'IA déjà installée
         R.journal("ia rapide : proposition impossible", repr(e)[:200])
@@ -144,16 +146,16 @@ def controler(dossier, ram, carte, disque, webview2):
     if not carte:
         c.append(("bloquant", "Aucune carte graphique NVIDIA trouvée. Si vous en avez une, installez son pilote, puis relancez."))
     else:
-        assez = vram >= IAS[PETIT]["vram"]
+        assez = vram >= IAS[RAPIDE]["vram"]
         c.append(("ok" if assez else "bloquant", "Carte graphique : %s, %.0f Go%s" % (carte["nom"], vram, "" if assez else " ; il en faut au moins 6")))
         if pannes.pilote_ancien(carte.get("pilote")):
             c.append(("bloquant", pannes.pilote(carte["pilote"])))
-    assez = ram >= IAS[PETIT]["ram"]
+    assez = ram >= IAS[RAPIDE]["ram"]
     c.append(("ok" if assez else "bloquant", "Mémoire du PC : %.0f Go%s" % (ram, "" if assez else " ; il en faut au moins 16")))
     conseil = modele_conseille(ram, vram)
     if conseil == LEGER:
         c.append(("attention", "Ce PC est plus juste que celui des essais (64 Go, carte de 16 Go) : la version allégée est conseillée. Elle n'a pas été essayée."))
-    elif conseil in (PETIT, RAPIDE):
+    elif conseil in (PETIT, RAPIDE, SAVANTE):
         c.append(("attention", "Ce PC est trop juste pour la grande IA : une petite IA est proposée. Fermez les autres logiciels pendant son usage."))
     if not disque or not disque["eligible"]:
         c.append(("bloquant", "Le disque choisi ne convient pas : il faut un disque interne au format NTFS."))
@@ -243,6 +245,8 @@ def fichiers_du_modele(dossier, modele):
             for p in pathlib.Path(dossier).glob(niveau + "Inkling-2-Mini-%s.strata" % modele):
                 return [p, *(q for q in (p.with_name("dflash2.safetensors"), p.with_name("tokenizer.json")) if q.exists())]
         return []
+    if modele == SAVANTE:
+        return next(([p] for n in ("", "*/", "*/*/", "*/*/*/") for p in pathlib.Path(dossier).glob(n + moteur_savante.POIDS.name)), [])
     motif = re.compile(r"(.*%s)-(\d{5})-of-(\d{5})\.gguf$" % re.escape(modele), re.I)
     series = {}
     for niveau in ("", "*/", "*/*/", "*/*/*/"):
@@ -288,6 +292,8 @@ def reglages_de_depart(m, ram_modele):
     elif m == RAPIDE:
         # Six extraits au plus : au-delà, ils rempliraient à eux seuls la mémoire de la conversation.
         r.update(contexte="8k", extraits=6, experts="auto", alerte_ram=4)
+    elif m == SAVANTE:
+        r.update(contexte="16k", extraits=12, experts="auto", brouillon="off", images="off", reserve_vram=0, avance="", alerte_ram=7)
     elif m == PETIT:
         # DFlash2 imposé : en automatique, Strata mesure d'abord son intérêt pendant plusieurs minutes. Il le donne 4 fois plus rapide sur petite carte.
         r.update(experts="auto", contexte="32k", brouillon="dflash2", alerte_ram=9)
@@ -299,8 +305,8 @@ def duree(s):
 
 
 class Fenetre:
-    def __init__(s, seule=None):
-        s.seule = seule
+    def __init__(s, proposees=None):
+        s.proposees = proposees or tuple(IAS)
         s.fini = s.occupe = False
         s.suite = []
         s.mesures = []
@@ -359,7 +365,7 @@ class Fenetre:
             controles = controler(config.BASE, ram, carte, disque, webview2_present())
             vram = carte["total"] / 2**30 if carte else 0
             connus = {(x["famille"], x["modele"]): x for x in R.catalogue() if x["dossier"]}
-            modeles = [connus[IAS[m]["famille"], m] for m in modeles_possibles(ram, vram) if (IAS[m]["famille"], m) in connus and s.seule in (None, m)]
+            modeles = [connus[IAS[m]["famille"], m] for m in modeles_possibles(ram, vram) if (IAS[m]["famille"], m) in connus and m in s.proposees]
             s.examen = (controles, modeles, modele_conseille(ram, vram), disque)
         except Exception as e:
             R.journal("controle du PC", repr(e)[:300])
@@ -448,7 +454,7 @@ class Fenetre:
         """Moteur d'abord : s'il ne convient pas à la carte, inutile de télécharger l'IA."""
         m = s.modeles[s.choix.get()]["modele"]
         s.suite = [*avant, lambda: R.telecharger(IAS[m]["famille"], m, R.LOCAL.upper())]
-        if m not in (PETIT, RAPIDE):  # la petite IA vient avec son moteur et son accélérateur
+        if m not in (PETIT, RAPIDE, SAVANTE):  # la petite IA vient avec son moteur et son accélérateur
             s.suite.insert(0, lambda: R.lancer("Moteur", installer_moteur))
             s.suite.append(lambda: R.lancer("Accélérateur", lambda: installer_accelerateur(m)))
         s.occupe, s.mesures = True, []
@@ -563,9 +569,9 @@ class Fenetre:
         s.r.after(500, s.battement)
 
 
-def ouvrir(seule=None):
-    """Vrai si l'IA est installée et que l'utilisateur veut ouvrir le programme. « seule » : ne proposer que cette IA."""
-    f = Fenetre(seule)
+def ouvrir(proposees=None):
+    """Vrai si l'IA est installée et que l'utilisateur veut ouvrir le programme. « proposees » : les seules IA à montrer."""
+    f = Fenetre(proposees)
     f.battement()
     f.r.mainloop()
     f.r.destroy()

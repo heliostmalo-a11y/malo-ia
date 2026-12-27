@@ -21,7 +21,7 @@ OLLAMA = C["ollama"]["programme"] or os.path.join(os.environ["LOCALAPPDATA"], r"
 ETAT = L / "ollama_etat.json"
 NW = subprocess.CREATE_NO_WINDOW
 TITRE = config.NOM
-import moteur_ollama, passerelle, premiere_fois, reglages as R
+import moteur_ollama, moteur_savante, passerelle, premiere_fois, reglages as R
 
 # Le moteur range son etat sous LOCALAPPDATA et APPDATA : le garder dans notre dossier, separe de toute autre installation.
 ENV = dict(
@@ -190,8 +190,21 @@ def brancher_internet(regl):
 
 
 def arreter_moteur(t=60):
-    """Code de retour de l'arrêt. Les deux moteurs partagent le même port : un seul tourne à la fois."""
-    return 0 if moteur_ollama.arreter() else strata("launch", "--stop", t=t).returncode
+    """Code de retour de l'arrêt. Les moteurs partagent le même port : un seul tourne à la fois."""
+    return 0 if moteur_ollama.arreter() or moteur_savante.arreter() else strata("launch", "--stop", t=t).returncode
+
+
+def demarrer_savante(regl):
+    agrandir_reserve(14)  # ce moteur en engage environ 13
+    moteur_savante.ecrire_config(regl)
+    try:
+        brancher_internet(regl)
+    except (OSError, ValueError) as e:
+        log("connecteur internet non branche", e)
+    r = moteur_savante.demarrer(regl)
+    if r.returncode:
+        log("petite ia savante", r.stderr[-700:])
+    return r
 
 
 def demarrer(regl=None):
@@ -201,6 +214,8 @@ def demarrer(regl=None):
         if r.returncode:
             log("ollama", r.stderr[-700:])
         return r
+    if regl["famille"] == moteur_savante.FAMILLE:
+        return demarrer_savante(regl)
     try:
         brancher_internet(regl)
     except (OSError, ValueError) as e:

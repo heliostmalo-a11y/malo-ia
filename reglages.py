@@ -13,6 +13,8 @@ AILLEURS = config.C["dossier_autres_disques"]
 FICHIER = L / "reglages.json"
 CATA = L / "catalogue.json"
 LOCAL = BASE.drive[0]
+A_PART = {"ollama", "polystrata"}  # petites IA avec leur propre moteur, rangées dans le dossier de Malo-IA
+EXTRAITS_POUR_8K = 6  # au-delà, les extraits d'un dossier rempliraient la mémoire de la conversation
 FLASH = {"qwen", "swift", "coder", "unsloth", "gyro", "nvfp4"}
 NW = subprocess.CREATE_NO_WINDOW
 journal = lambda *a: None
@@ -139,10 +141,8 @@ def valider(n):
     entier(r, "reserve_vram", 0, 8000, "Mémoire vidéo laissée libre")
     entier(r, "cache_conv", 0, 6000, "Mémoire des conversations")
     entier(r, "extraits", 4, 30, "Nombre d'extraits")
-    if r["famille"] == "ollama":
-        import moteur_ollama
-
-        maxi = moteur_ollama.EXTRAITS_POUR_8K * int(r["contexte"][:-1]) // 8
+    if r["famille"] in A_PART:
+        maxi = EXTRAITS_POUR_8K * int(r["contexte"][:-1]) // 8
         if r["extraits"] > maxi:
             raise Refus("Avec cette longueur de texte, cette IA peut lire %d extraits au plus." % maxi)
     entier(r, "alerte_ram", 4, 60, "Alerte mémoire")
@@ -245,9 +245,10 @@ def catalogue(refaire=False):
         t = CATA.with_suffix(".tmp")
         t.write_text(s[-1][2:], encoding="utf-8")
         os.replace(t, CATA)
-    import moteur_ollama  # ce module a besoin de celui-ci
+    import moteur_ollama  # ces modules ont besoin de celui-ci
+    import moteur_savante
 
-    return [*json.loads(CATA.read_text(encoding="utf-8")), moteur_ollama.fiche()]
+    return [*json.loads(CATA.read_text(encoding="utf-8")), moteur_ollama.fiche(), moteur_savante.fiche()]
 
 
 def fiche(f, m):
@@ -639,12 +640,15 @@ def telecharger(f, m, l):
     besoin = x["telechargement"] * 1e9 * (1.75 if f in FLASH else 1.6)
     if d["libre"] < besoin + d["marge"]:
         raise Refus("Pas assez de place sur %s: : prévoir environ %.0f Go." % (l, besoin / 1e9))
-    if f == "ollama":
+    if f in A_PART:
         import moteur_ollama
+        import moteur_savante
 
         if l != LOCAL:
             raise Refus("Cette IA se range seulement sur le disque de Malo-IA (%s:)." % LOCAL)
-        return lancer("Téléchargement de la petite IA rapide", moteur_ollama.installer)
+        if f == moteur_savante.FAMILLE:
+            moteur_savante.refuser_pilote_ancien()
+        return lancer("Téléchargement de la p" + x["titre"][1:], {moteur_ollama.FAMILLE: moteur_ollama, moteur_savante.FAMILLE: moteur_savante}[f].installer)
 
     def go():
         q = pathlib.PureWindowsPath(x["dossier"]).parts[len(BASE.parts) :]

@@ -127,6 +127,9 @@ def contexte_actuel():
         return 65536
 
 
+CONTEXTE_AGENT = 32768  # en dessous, les consignes de l'agent prennent presque toute la place
+
+
 def famille_actuelle():
     try:
         return json.loads((config.BASE / "etat" / "reglages.json").read_text(encoding="utf-8"))["famille"]
@@ -149,6 +152,10 @@ def main():
     if famille_actuelle() == "ollama":
         print("La commande malo ne marche pas avec la petite IA rapide : sa mémoire de conversation est trop courte pour cet usage.")
         print("Pour l'utiliser, choisissez une autre IA dans l'onglet Réglages de Malo-IA.")
+        return 5
+    if famille_actuelle() == "polystrata" and contexte_actuel() < CONTEXTE_AGENT:
+        print("La mémoire de conversation de la petite IA savante est trop courte pour la commande malo.")
+        print("Dans l'onglet Réglages de Malo-IA, mettez « Longueur de texte retenue » sur « Moyenne », puis recommencez.")
         return 5
     claude = trouver_claude()
     if not claude:

@@ -7,7 +7,7 @@
 #endif
 
 ; Créés par Malo-IA et Strata après l'installation.
-#define Donnees "models|ollama|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
+#define Donnees "models|ollama|polystrata|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
 #define Conversations "fenetre|agent"
 
 [Setup]
@@ -198,7 +198,7 @@ begin
     ReglerPath(False);
   if Etape <> usPostUninstall then
     Exit;
-  if DirExists(ExpandConstant('{app}\models')) or DirExists(ExpandConstant('{app}\ollama')) then
+  if DirExists(ExpandConstant('{app}\models')) or DirExists(ExpandConstant('{app}\ollama')) or DirExists(ExpandConstant('{app}\polystrata')) then
     if Demander('Supprimer aussi l''IA téléchargée (3 à 80 Go) et les réglages ?' + #13#10#13#10 + 'Répondez Non pour les garder en vue d''une réinstallation. Une copie rangée sur un autre disque ne sera pas supprimée.') then
       Effacer('{#Donnees}');
   if DirExists(ExpandConstant('{app}\fenetre')) or DirExists(ExpandConstant('{app}\agent')) then
