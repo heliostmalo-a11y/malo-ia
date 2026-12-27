@@ -1,7 +1,9 @@
 """Connecteur de recherche Internet (protocole MCP sur l'entrée et la sortie standard), en lecture seule.
 
-Deux outils : chercher_web et lire_page (texte d'une page trouvée par chercher_web).
-Avec une clé Tavily dans le fichier .env (TAVILY_API_KEY=...), la recherche couvre tout le web ; sans clé, seulement Wikipédia.
+Trois outils : chercher_web, lire_page (texte d'une page trouvée par chercher_web) et meteo.
+Avec une clé Perplexity (PERPLEXITY_API_KEY=...) ou Tavily (TAVILY_API_KEY=...) dans le fichier .env, la recherche couvre tout le web ;
+sans clé, seulement Wikipédia. Perplexity passe en premier si les deux clés sont là.
+Avec une clé Firecrawl (FIRECRAWL_API_KEY=...), lire_page passe par Firecrawl, et revient à la lecture directe s'il refuse ou échoue.
 Le moteur le démarre ; la passerelle ne l'autorise que si le bouton Internet est allumé et sans dossier choisi.
 """
 
@@ -17,9 +19,21 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+PERPLEXITY = "https://api.perplexity.ai/search"
 TAVILY = "https://api.tavily.com/search"
 WIKIPEDIA = "https://fr.wikipedia.org/w/api.php"
 CLE = "TAVILY_API_KEY"
+CLE_PERPLEXITY = "PERPLEXITY_API_KEY"
+FIRECRAWL = "https://api.firecrawl.dev/v2/scrape"
+CLE_FIRECRAWL = "FIRECRAWL_API_KEY"
+DELAI_FIRECRAWL = 40
+PAGES_PDF = 5  # Firecrawl compte chaque page de PDF
+REFUS_CLE = {
+    401: "la clé n'est pas acceptée",
+    402: "il n'y a plus de crédit",
+    403: "la clé n'est pas acceptée",
+    429: "trop de recherches en peu de temps, ou plus de crédit",
+}
 FICHIER_CLE = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else pathlib.Path(__file__).resolve().parent.parent / ".env"
 AGENT = "Malo-IA/0.1 (local assistant)"
 DELAI = 15
@@ -33,6 +47,10 @@ trouvees = set()  # lire_page n'ouvre que ces adresses : une page piégée ne pe
 
 class Erreur(Exception):
     """Message destiné à l'IA."""
+
+    def __init__(self, message, code=None):
+        super().__init__(message)
+        self.code = code
 
 
 class Texte(html.parser.HTMLParser):
@@ -84,19 +102,19 @@ class Redirection(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-def telecharger(adresse, donnees=None, entetes=None, genres=("text/html", "application/xhtml+xml", "text/plain")):
+def telecharger(adresse, donnees=None, entetes=None, genres=("text/html", "application/xhtml+xml", "text/plain"), delai=None):
     verifier(adresse)
     entetes = {"User-Agent": AGENT, "Accept-Language": "fr-FR,fr;q=0.9", **(entetes or {})}
     r = urllib.request.Request(adresse, data=donnees, headers=entetes)
     try:
-        with urllib.request.build_opener(Redirection).open(r, timeout=DELAI) as f:
+        with urllib.request.build_opener(Redirection).open(r, timeout=delai or DELAI) as f:
             genre = f.headers.get_content_type()
             if genre not in genres:
                 raise Erreur("Ce document (%s) ne peut pas être lu, seulement les pages web." % genre)
             octets = f.read(MAX_OCTETS)
             jeu = f.headers.get_content_charset() or "utf-8"
     except urllib.error.HTTPError as e:
-        raise Erreur("Le site a refusé la demande (code %d)." % e.code) from None
+        raise Erreur("Le site a refusé la demande (code %d)." % e.code, e.code) from None
     except (OSError, ValueError):
         raise Erreur("Internet ou le site ne répond pas.") from None
     try:
@@ -105,21 +123,22 @@ def telecharger(adresse, donnees=None, entetes=None, genres=("text/html", "appli
         return octets.decode("utf-8", "replace")
 
 
-def lire_cle():
+def lire_env():
     try:
         lignes = FICHIER_CLE.read_text(encoding="utf-8-sig").splitlines()
     except OSError:
-        return ""
-    for ligne in lignes:
-        nom, _, valeur = ligne.partition("=")
-        if nom.strip() == CLE:
-            return valeur.strip().strip("\"'")
-    return ""
+        return {}
+    couples = (x.partition("=") for x in lignes if "=" in x and not x.lstrip().startswith("#"))
+    return {nom.strip(): valeur.strip().strip("\"'") for nom, _, valeur in couples}
 
 
-def interroger(adresse, donnees=None, entetes=None):
+def lire_cle(nom=CLE):
+    return lire_env().get(nom, "")
+
+
+def interroger(adresse, donnees=None, entetes=None, delai=None):
     try:
-        return json.loads(telecharger(adresse, donnees, entetes, ("application/json",)))
+        return json.loads(telecharger(adresse, donnees, entetes, ("application/json",), delai))
     except ValueError:
         raise Erreur("Le service de recherche a mal répondu.") from None
 
@@ -129,6 +148,33 @@ def chercher_tavily(requete, cle):
     entetes = {"Authorization": "Bearer " + cle, "Content-Type": "application/json"}
     r = interroger(TAVILY, json.dumps(demande).encode(), entetes)
     return [{"titre": x.get("title"), "adresse": x.get("url"), "extrait": x.get("content")} for x in r.get("results") or []]
+
+
+def chercher_perplexity(requete, cle):
+    demande = {"query": requete, "max_results": MAX_RESULTATS, "country": "FR", "max_tokens_per_page": 500}
+    entetes = {"Authorization": "Bearer " + cle, "Content-Type": "application/json"}
+    try:
+        r = interroger(PERPLEXITY, json.dumps(demande).encode(), entetes)
+    except Erreur as e:
+        if e.code in REFUS_CLE:
+            raise Erreur("Perplexity refuse la recherche : %s. Dis-le à l'utilisateur." % REFUS_CLE[e.code], e.code) from None
+        raise
+    return [
+        {"titre": x.get("title"), "adresse": x.get("url"), "extrait": " ".join(filter(None, (x.get("date") and "[%s]" % x["date"], x.get("snippet"))))}
+        for x in r.get("results") or []
+    ]
+
+
+def moteur_de_recherche():
+    """(nom affiché, fonction de recherche), selon les clés présentes."""
+    for nom, cle, chercher in (("Perplexity", CLE_PERPLEXITY, chercher_perplexity), ("Tavily", CLE, chercher_tavily)):
+        valeur = lire_cle(cle)
+        if valeur:
+            return "tout le web, par " + nom, lambda requete, c=valeur, f=chercher: f(requete, c)
+    return (
+        "Wikipédia seulement (pas de prix ni d'actualité : dis-le si la réponse n'y est pas ; pour la météo, utilise l'outil meteo)",
+        chercher_wikipedia,
+    )
 
 
 def chercher_wikipedia(requete):
@@ -145,9 +191,8 @@ def chercher_web(requete):
     requete = re.sub(r"\s+", " ", str(requete or "")).strip()[:MAX_REQUETE]
     if not requete:
         raise Erreur("La recherche est vide.")
-    cle = lire_cle()
-    source = "tout le web" if cle else "Wikipédia seulement (pas de prix, d'actualité ni de météo : dis-le si la réponse n'y est pas)"
-    liste = chercher_tavily(requete, cle) if cle else chercher_wikipedia(requete)
+    source, chercher = moteur_de_recherche()
+    liste = chercher(requete)
     liste = [{k: re.sub(r"\s+", " ", str(v or "")).strip() for k, v in x.items()} for x in liste]
     liste = [x for x in liste if x["adresse"].startswith(("http://", "https://"))]
     if not liste:
@@ -157,24 +202,54 @@ def chercher_web(requete):
     return "Recherche du %s. Source : %s.\n%s\n\n%s" % (datetime.date.today().strftime("%d/%m/%Y"), source, RAPPEL, corps)
 
 
+def lire_firecrawl(adresse, cle):
+    demande = {
+        "url": adresse, "formats": ["markdown"], "onlyMainContent": True, "timeout": (DELAI_FIRECRAWL - 10) * 1000,
+        "parsers": [{"type": "pdf", "maxPages": PAGES_PDF}],
+    }  # fmt: skip
+    entetes = {"Authorization": "Bearer " + cle, "Content-Type": "application/json"}
+    r = interroger(FIRECRAWL, json.dumps(demande).encode(), entetes, DELAI_FIRECRAWL)
+    page = r.get("data") or {}
+    texte = str(page.get("markdown") or "")
+    if not r.get("success") or not texte.strip() or int((page.get("metadata") or {}).get("statusCode") or 200) >= 400:
+        raise Erreur("Firecrawl n'a pas pu lire la page.")
+    texte = re.sub(r"!\[[^\]]*\]\([^)]*\)", "", texte)
+    texte = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", texte)
+    return re.sub(r"\n\s*\n+", "\n", texte).strip()
+
+
+def texte_de_page(adresse):
+    """(texte, remarque pour l'IA)"""
+    cle, remarque = lire_cle(CLE_FIRECRAWL), ""
+    if cle:
+        try:
+            return lire_firecrawl(adresse, cle), "Lue par Firecrawl. "
+        except (Erreur, TypeError, ValueError, AttributeError) as e:
+            code = getattr(e, "code", None)
+            if code in REFUS_CLE:
+                remarque = "Firecrawl refuse : %s (dis-le à l'utilisateur). Lecture directe. " % REFUS_CLE[code]
+    t = Texte()
+    t.feed(telecharger(adresse))
+    return t.lire(), remarque
+
+
 def lire_page(adresse):
     adresse = str(adresse or "").strip()
     if adresse not in trouvees:
         raise Erreur("Seules les adresses données par chercher_web peuvent être lues.")
-    t = Texte()
-    t.feed(telecharger(adresse))
-    texte = t.lire()
+    texte, remarque = texte_de_page(adresse)
     if not texte:
         raise Erreur("Cette page ne contient pas de texte lisible.")
     coupe = "\n[suite coupée]" if len(texte) > MAX_TEXTE else ""
-    return "%s\n%s\n\n%s%s" % (adresse, RAPPEL, texte[:MAX_TEXTE], coupe)
+    return "%s\n%s%s\n\n%s%s" % (adresse, remarque, RAPPEL, texte[:MAX_TEXTE], coupe)
 
 
 def outils():
     jour = datetime.date.today().strftime("%d/%m/%Y")
 
-    def fiche(nom, description, champ, aide):
-        schema = {"type": "object", "properties": {champ: {"type": "string", "description": aide}}, "required": [champ]}
+    def fiche(nom, description, champ, aide, **facultatifs):
+        proprietes = {k: {"type": "string", "description": v} for k, v in {champ: aide, **facultatifs}.items()}
+        schema = {"type": "object", "properties": proprietes, "required": [champ]}
         return {"name": nom, "description": description, "inputSchema": schema, "annotations": {"readOnlyHint": True}}
 
     return [
@@ -186,10 +261,29 @@ def outils():
             "Quelques mots-clés",
         ),
         fiche("lire_page", "Lit le texte d'une page trouvée par chercher_web.", "adresse", "Adresse exacte donnée par chercher_web"),
+        fiche(
+            "meteo",
+            "Météo d'une ville : temps actuel, prochaines heures et jours à venir. À utiliser pour toute question de météo, plutôt que chercher_web.",
+            "ville",
+            "Ville, ou « ville, région ou pays » en cas d'homonymes",
+            jours="Facultatif, nombre de jours de 1 à 14, 3 sinon",
+        ),
     ]
 
 
-FONCTIONS = {"chercher_web": (chercher_web, "requete"), "lire_page": (lire_page, "adresse")}
+def meteo(ville, **k):
+    import meteo as service  # ce module importe celui-ci
+
+    return service.meteo(ville, **k)
+
+
+FONCTIONS = {"chercher_web": (chercher_web, "requete"), "lire_page": (lire_page, "adresse"), "meteo": (meteo, "ville", "jours")}
+
+
+def appeler(nom, arguments):
+    f, champ, *facultatifs = FONCTIONS[nom]
+    arguments = arguments if isinstance(arguments, dict) else {}
+    return f(arguments.get(champ), **{k: arguments[k] for k in facultatifs if arguments.get(k) is not None})
 
 
 def repondre(m):
@@ -208,9 +302,8 @@ def repondre(m):
     elif methode == "ping":
         r = {}
     elif methode == "tools/call" and p.get("name") in FONCTIONS:
-        f, champ = FONCTIONS[p["name"]]
         try:
-            texte, erreur = f((p.get("arguments") or {}).get(champ)), False
+            texte, erreur = appeler(p["name"], p.get("arguments")), False
         except Erreur as e:
             texte, erreur = str(e), True
         except Exception as e:  # une page mal formée ne doit pas arrêter le connecteur
@@ -235,4 +328,8 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    # Une seule copie du module, partagée avec meteo.py. Python est lancé isolé (-I) : son dossier n'est pas dans le chemin.
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import recherche_web
+
+    recherche_web.main()

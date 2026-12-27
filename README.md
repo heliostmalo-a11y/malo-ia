@@ -6,7 +6,7 @@ Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur
 
 **Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
-**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.5.1/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 5 à 76 Go selon le PC.
+**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.6.0/Malo-IA-Installation.exe)** (Windows 11, 37 Mo, version d'essai). L'IA se télécharge ensuite : 5 à 76 Go selon le PC.
 
 ![Fenêtre de Malo-IA : une question en français et la réponse de l'IA](docs/capture.png)
 
@@ -17,7 +17,9 @@ Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur
 - Si l'IA ne démarre pas, retour automatique aux réglages précédents.
 - En option, la lecture d'images : photo ou capture jointe avec le trombone (réglage « Lecture des images », environ 6 secondes par image sur le PC utilisé).
 - En option, des questions sur un **dossier de documents**, avec les sources citées. Le service de recherche n'est pas fourni.
-- En option, la **recherche Internet** en lecture seule : un bouton, éteint à chaque ouverture et bloqué dès qu'un dossier de documents sert. Wikipédia sans compte ; tout le web avec une clé [Tavily](https://www.tavily.com).
+- En option, la **recherche Internet** en lecture seule : un bouton, éteint à chaque ouverture et bloqué dès qu'un dossier de documents sert. Wikipédia et la **météo** sans compte ; tout le web avec une clé [Perplexity](https://console.perplexity.ai/project/keys) ou [Tavily](https://www.tavily.com) ; pages difficiles et PDF avec une clé [Firecrawl](https://www.firecrawl.dev).
+- En option, un **navigateur piloté** par l'IA, avec votre accord avant chaque nouveau site, chaque clic et chaque saisie. Éteint au départ, à installer à part (voir « Clés et navigateur »).
+- En haut de la fenêtre : le nom de l'IA utilisée et la meilleure vitesse atteinte.
 - En option, un **agent dans PowerShell** : la commande `malo` lit, écrit et corrige les fichiers d'un dossier, avec votre accord.
 - En option, la mise en pause d'Ollama pendant l'usage.
 
@@ -82,7 +84,7 @@ D'autres logiciels savent aussi partager une IA entre la carte et la mémoire. I
 
 Il faut Windows 11, une carte NVIDIA avec un pilote 576.02 ou plus récent et, sur un SSD, environ 135 Go libres pour la grande IA, 25 Go pour la petite, ou 15 Go pour la petite rapide ou la petite savante.
 
-1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.5.1/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
+1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.6.0/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
 2. À la première ouverture, Malo-IA contrôle le PC, propose l'IA qui convient, puis la télécharge avec son moteur. Le téléchargement reprend après une coupure. Si quelque chose bloque, la fenêtre dit ce qui ne va pas, pourquoi et quoi faire.
 
 L'installateur n'est pas signé : Windows peut afficher « éditeur inconnu ». L'IA garde sa propre licence, à accepter avant le téléchargement.
@@ -137,7 +139,7 @@ New-Item -ItemType Directory -Force $env:LOCALAPPDATA, $env:APPDATA | Out-Null
 Avec le Python 3.13 de python.org, les modules de `requirements.txt` et Inno Setup 6 :
 
 ```powershell
-python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.5.1
+python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.6.0
 ```
 
 ### Dossiers
@@ -163,14 +165,36 @@ Malo-IA\
 | `port_moteur`, `port_page` | ports locaux |
 | `rag` | service de recherche dans des documents. Il n'est pas fourni : il doit répondre à `/chantiers` et `/recherche`, avec un dossier d'index par affaire |
 | `internet` | `propose: false` retire le bouton de recherche Internet |
+| `navigateur` | `propose: true` donne à l'IA un navigateur visible, si Playwright est installé |
 | `ollama` | `suspendre: true` arrête Ollama pendant l'usage, puis le relance |
 | `nuit` | plage horaire réservée à un autre programme |
+
+## Clés et navigateur
+
+Les clés sont facultatives. Créez un fichier `.env` à côté du dossier `app`, avec une ligne par service :
+
+```
+PERPLEXITY_API_KEY=
+TAVILY_API_KEY=
+FIRECRAWL_API_KEY=
+```
+
+Perplexity passe avant Tavily si les deux clés sont là. Si Firecrawl refuse ou échoue, la page est lue directement. Ces services peuvent être payants : voir leurs tarifs. Perplexity et Firecrawl n'ont pas encore été essayés avec une vraie clé.
+
+Le navigateur piloté utilise [Playwright](https://playwright.dev) et son Firefox, dans une fenêtre à part, sans vos mots de passe enregistrés. Il n'est pas dans l'installateur. Pour l'ajouter, avec un Python déjà présent sur le PC et `D:\Malo-IA` remplacé par votre dossier :
+
+```powershell
+py -m pip install --target "D:\Malo-IA\python\Lib\site-packages" --python-version 3.13 --only-binary=:all: playwright
+D:\Malo-IA\python\python.exe -m playwright install firefox
+```
+
+Mettez ensuite `"navigateur": {"propose": true}` dans `config.json`, puis rouvrez Malo-IA. Il ne fonctionne pas avec la petite IA rapide, et n'a pas été essayé avec la petite IA savante. L'IA ne peut pas remplir les champs reconnus comme mot de passe ou paiement, et les sites ouverts n'atteignent ni le PC ni le réseau local. Elle peut se tromper : lisez chaque demande avant d'accepter.
 
 ## Confidentialité
 
 La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans les dossiers `fenetre` et `agent`. Internet sert à télécharger le moteur et les modèles.
 
-Quand le bouton de recherche est allumé, les mots cherchés partent vers Wikipédia, ou vers Tavily si le fichier `.env`, à côté de `app`, contient `TAVILY_API_KEY=…`. L'IA peut chercher et lire des pages, rien d'autre. La recherche est refusée si un dossier de documents est choisi ou si la conversation en contient des extraits.
+Quand le bouton de recherche est allumé, les mots cherchés partent vers Wikipédia, ou vers Perplexity ou Tavily si leur clé est dans le fichier `.env`. Avec une clé Firecrawl, l'adresse des pages lues part chez Firecrawl. Pour la météo, le nom de la ville part vers [Open-Meteo](https://open-meteo.com). L'IA peut chercher et lire des pages, rien d'autre, sauf si vous ajoutez le navigateur piloté. La recherche est refusée si un dossier de documents est choisi ou si la conversation en contient des extraits.
 
 ## Origine
 

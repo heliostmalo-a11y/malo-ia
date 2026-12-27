@@ -12,6 +12,9 @@
  "internet": {
   "propose": true
  },
+ "navigateur": {
+  "propose": false
+ },
  "ollama": {
   "suspendre": false,
   "programme": "",

@@ -4,6 +4,7 @@ from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import config
 import depart
+import outils
 import reglages as R
 
 C = config.C
@@ -157,6 +158,13 @@ def filtrer_internet(corps, demande, dossier):
     return ""
 
 
+def ouvrir_outils(corps):
+    """Après filtrer_internet : donne à la question le droit d'utiliser le navigateur, s'il est proposé."""
+    if corps.get("strata_mcp") is not True or not outils.propose():
+        return None
+    return outils.ouvrir(any(outils.recherche_web.RAPPEL in texte_de(m) for m in corps.get("messages") or []))
+
+
 def enrichir(corps, nom):
     ms = corps.get("messages") or []
     u = [m for m in ms if m.get("role") == "user"]
@@ -191,7 +199,7 @@ const MINI=32;let vu=null;
 function noterPic(m){const n=document.getElementById("ia-modele"),z=document.getElementById("ia-pic");if(!m||!n||!z)return;const nom=n.textContent;if(!vu){try{vu=JSON.parse(sessionStorage.getItem("malo.pic"))}catch(e){}if(!vu||vu.nom!==nom)vu={nom,v:0}}
 const l=m.live||{},L=(m.requests||[]).filter(x=>x.output_tokens>=MINI).map(x=>x.decode_tok_s||0);if(l.state==="generating"&&l.generated>=MINI)L.push(l.tok_s||0);const v=Math.max(vu.v,...L);if(v>vu.v){vu.v=v;sessionStorage.setItem("malo.pic",JSON.stringify(vu))}
 if(vu.v)z.textContent="Pic : "+(vu.v<10?vu.v.toFixed(1).replace(".",","):Math.round(vu.v))+" tokens/s"}
-window.fetch=function(u,o){try{const s=String(u&&u.url||u);if(/v1\/chat\/completions$/.test(s)&&o&&o.body){const d=localStorage.getItem(K)||"";if(d||net){const h=new Headers(o.headers||{});if(d)h.set("X-Dossier",encodeURIComponent(d));else h.set("X-Internet","1");o=Object.assign({},o,{headers:h});}}}catch(e){}const p=f0.call(this,u,o);if(/(^|\/)metrics(\?|$)/.test(String(u&&u.url||u)))p.then(r=>r.ok?r.clone().json():null).then(noterPic).catch(()=>{});return p;};
+window.fetch=function(u,o){try{const s=String(u&&u.url||u);if(/v1\/chat\/completions$/.test(s)&&o&&o.body){const d=localStorage.getItem(K)||"";if(net&&window.maloQuestion)window.maloQuestion();if(d||net){const h=new Headers(o.headers||{});if(d)h.set("X-Dossier",encodeURIComponent(d));else h.set("X-Internet","1");o=Object.assign({},o,{headers:h});}}}catch(e){}const p=f0.call(this,u,o);if(/(^|\/)metrics(\?|$)/.test(String(u&&u.url||u)))p.then(r=>r.ok?r.clone().json():null).then(noterPic).catch(()=>{});return p;};
 async function init(){const h=document.getElementById("sampling-btn");if(!h)return setTimeout(init,300);let b=null;const majNet=()=>{if(!b)return;const d=!!localStorage.getItem(K);if(d)net=false;b.disabled=d;b.setAttribute("aria-pressed",String(net));b.textContent=net?"Internet : oui":"Internet : non";b.title=d?"Internet reste coupé quand un dossier est choisi":net?"L'IA peut chercher sur Internet. Les mots recherchés sortent du PC. Cliquer pour couper.":"Cliquer pour permettre à l'IA de chercher sur Internet";b.style.borderColor=net?"#d97706":"#cfd4da";b.style.fontWeight=net?"600":"400";b.style.opacity=d?".5":"1"};
 if(PROPOSE){b=document.createElement("button");b.type="button";b.id="ia-internet";b.style.cssText="height:34px;border-radius:8px;border:1px solid #cfd4da;padding:0 10px;font:inherit;font-size:13px;background:transparent;color:inherit;cursor:pointer;white-space:nowrap";b.onclick=()=>{net=!net;majNet()};h.after(b);majNet()}
 let L=[];try{L=(await(await f0("dossiers",{cache:"no-store"})).json()).dossiers}catch(e){return}if(!L.length)return;
@@ -274,7 +282,7 @@ def habiller(b):
     if not n:
         journal("page du moteur inattendue : nom non remplace")
     b = re.sub(rb'(<div class="about-head">.*?</label>\s*</div>)', lambda m: m[1] + APROPOS, b, count=1, flags=re.S)
-    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script></head>', 1)
+    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script>' + (b'<script src="outils.js" defer></script>' if outils.propose() else b"") + b"</head>", 1)
     i = b.find(b"</nav>", b.find(b"st-tabs"))
     j = b.find(b"</main>")
     if i < 0 or j < 0:
@@ -318,6 +326,7 @@ class H(BaseHTTPRequestHandler):
         if not s.garde():
             return
         ch = s.path.split("?")[0]
+        question = None
         try:
             if s.command == "GET" and ch == "/dossiers":
                 if not RAG_ACTIF:
@@ -336,7 +345,7 @@ class H(BaseHTTPRequestHandler):
                 )
             if s.command == "GET" and ch == "/logo.svg":
                 return s.envoyer(200, (config.APP / "logo.svg").read_bytes(), "image/svg+xml")
-            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css"):
+            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css", "/outils.js"):
                 return s.envoyer(
                     200, (config.APP / ch[1:]).read_bytes(), ("text/javascript" if ch.endswith("js") else "text/css") + "; charset=utf-8"
                 )
@@ -347,6 +356,21 @@ class H(BaseHTTPRequestHandler):
                     return s.envoyer(403, b'{"erreur":"refuse"}')
                 R.a_relancer.set()
                 return s.envoyer(200, b'{"ok": true}')
+            if ch == outils.CHEMIN:
+                # Appelé par le moteur seulement, y compris pendant le chargement.
+                k = int(s.headers.get("Content-Length") or 0)
+                if s.command != "POST" or s.headers.get("Origin") or s.headers.get(outils.ENTETE) != "1" or k > 2_000_000:
+                    return s.envoyer(403, b'{"erreur":"refuse"}')
+                b = outils.traiter(s.rfile.read(k))
+                return s.envoyer(202, b"") if b is None else s.envoyer(200, b)
+            if s.command == "GET" and ch == "/outils/demande":
+                return s.envoyer(200, json.dumps(outils.etat(), ensure_ascii=False).encode())
+            if s.command == "POST" and ch == "/outils/reponse":
+                k = int(s.headers.get("Content-Length") or 0)
+                if not s.headers.get("Origin") or "json" not in (s.headers.get("Content-Type") or "") or k > 2000:
+                    return s.envoyer(403, b'{"erreur":"refuse"}')
+                j = json.loads(s.rfile.read(k))
+                return s.envoyer(200, json.dumps({"ok": outils.repondre_demande(j.get("id"), j.get("accord"))}).encode())
             if not ch.startswith("/reglages/") and R.moteur["etat"] in ("chargement", "panne"):
                 if s.command == "GET" and ch in ("/", "/index.html"):
                     return s.envoyer(200, attente(), "text/html; charset=utf-8")
@@ -375,6 +399,7 @@ class H(BaseHTTPRequestHandler):
             elif corps and b'"strata_mcp"' in corps:
                 j = json.loads(corps)
                 pied = filtrer_internet(j, s.headers.get("X-Internet") == "1", dos)
+                question = ouvrir_outils(j)
                 corps = json.dumps(j, ensure_ascii=False).encode()
             h = {
                 k: v
@@ -454,6 +479,7 @@ class H(BaseHTTPRequestHandler):
             except Exception:
                 pass
         finally:
+            outils.fermer(question)
             try:
                 c.close()
             except Exception:
@@ -470,6 +496,7 @@ def demarrer(log=None):
     if log:
         journal = log
         R.journal = log
+        outils.journal = log
     s = Serveur(("127.0.0.1", PORT), H)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return s

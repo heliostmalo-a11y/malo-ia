@@ -403,9 +403,8 @@ def executer(nom, arguments, place):
     recherche_web = recherche()
     if nom not in recherche_web.FONCTIONS:
         return "Outil inconnu.", False
-    f, champ = recherche_web.FONCTIONS[nom]
     try:
-        return f((arguments or {}).get(champ))[: max(place, 0)], True
+        return recherche_web.appeler(nom, arguments)[: max(place, 0)], True
     except recherche_web.Erreur as e:
         return str(e), False
     except Exception as e:  # une page mal formée ne doit pas arrêter la réponse

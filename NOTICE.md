@@ -34,6 +34,14 @@ SOFTWARE.
 
 https://github.com/ollama/ollama, Copyright (c) Ollama, licence MIT. Malo-IA lance son propre serveur Ollama, séparé de celui du PC.
 
+## Playwright (navigateur piloté, installé à part par l'utilisateur)
+
+https://github.com/microsoft/playwright-python, Copyright (c) Microsoft Corporation, licence Apache 2.0. Il n'est pas dans l'installateur.
+
+## Open-Meteo (météo)
+
+https://open-meteo.com, données sous licence CC BY 4.0.
+
 ## PolyStrata (moteur de la petite IA savante, téléchargé seulement si elle est choisie)
 
 https://github.com/simplexai-labs/PolyStrata, Copyright (c) 2026 Niko1221 and the Strata contributors, Copyright (c) 2026 VecSzn and the PolyStrata contributors, licence MIT (même texte que ci-dessus). Le programme est utilisé sans modification. Le fichier `profil_savante.txt` vient de ce projet (`terminal/data/expert-profile-inkling-mini.txt`).

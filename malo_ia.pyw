@@ -25,7 +25,7 @@ MEMOIRE_REFUSEE = "pinned-memory-exhausted"
 ANNULE = 99
 annule = threading.Event()
 lancement = {"commande": None}
-import depart, moteur_ollama, moteur_savante, passerelle, premiere_fois, programmes, reglages as R
+import depart, moteur_ollama, moteur_savante, outils, passerelle, premiere_fois, programmes, reglages as R
 
 # Le moteur range son etat sous LOCALAPPDATA et APPDATA : le garder dans notre dossier, separe de toute autre installation.
 ENV = dict(
@@ -202,13 +202,17 @@ def brancher_internet(regl):
     avant = json.dumps(c)
     serveurs = c.setdefault("mcp_servers", {})
     serveurs.pop("internet", None)
+    serveurs.pop("navigateur", None)
     if C["internet"]["propose"]:
         python = pathlib.Path(sys.executable).with_name("python.exe")
         serveurs["internet"] = {
             "command": str(python if python.exists() else sys.executable),
             "args": ["-I", "-X", "utf8", str(config.APP / "recherche_web.py"), str(BASE / ".env")],
         }
-        c["mcp"] = dict(c.get("mcp") or {}, timeout_s=40, max_rounds=5, max_result_chars=9000)
+        c["mcp"] = dict(c.get("mcp") or {}, timeout_s=75, max_rounds=5, max_result_chars=9000)
+    if outils.propose():
+        serveurs["navigateur"] = {"url": "http://127.0.0.1:%d%s" % (C["port_page"], outils.CHEMIN), "headers": {outils.ENTETE: "1"}}
+        c["mcp"] = dict(c.get("mcp") or {}, timeout_s=outils.DELAI_OUTIL, max_rounds=outils.MAX_TOURS, max_result_chars=outils.MAX_REPONSE)
     if json.dumps(c) != avant:
         t = p.with_suffix(".tmp")
         t.write_text(json.dumps(c, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

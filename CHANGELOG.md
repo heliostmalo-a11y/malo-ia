@@ -1,7 +1,11 @@
 # Changelog
 
-## 0.5.2 - non publiée
+## 0.6.0 - 2026-12-27 (version d'essai)
 
+- Météo d'une ville, sans clé, quand Internet est allumé : temps actuel, prochaines heures, jusqu'à 14 jours (Open-Meteo).
+- Recherche Internet par Perplexity avec une clé (`PERPLEXITY_API_KEY` dans `.env`), prioritaire sur Tavily. Un refus de clé ou de crédit est expliqué.
+- Lecture des pages par Firecrawl avec une clé (`FIRECRAWL_API_KEY`), PDF compris (5 premières pages) ; lecture directe s'il refuse.
+- Navigateur piloté, éteint par défaut (`navigateur.propose`) : Playwright et son Firefox, installés à part. Accord avant chaque nouveau site, clic et saisie ; champs reconnus comme mot de passe ou paiement refusés ; PC et réseau local inaccessibles aux sites ouverts.
 - La fenêtre s'ouvre tout de suite et montre l'avancement du chargement. La question peut être écrite pendant l'attente.
 - En haut à droite, à côté d'« Inactif » : le nom de l'IA utilisée et la meilleure vitesse atteinte depuis l'ouverture (« Pic : 113 tokens/s »). Les réponses de moins de 32 tokens ne comptent pas.
 - Grandes IA : ouverture plus courte quand rien n'a changé depuis la dernière fois.

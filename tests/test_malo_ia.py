@@ -163,6 +163,36 @@ def test_connecteur_ajoute_puis_retire(tmp_path, monkeypatch):
     monkeypatch.setitem(malo_ia.C, "internet", {"propose": True})
     malo_ia.brancher_internet({"famille": "a", "modele": "b"})
     assert set(json.loads(f.read_text(encoding="utf-8"))["mcp_servers"]) == {"autre", "internet"}
+    monkeypatch.setattr(malo_ia.outils, "propose", lambda: True)
+    malo_ia.brancher_internet({"famille": "a", "modele": "b"})
+    assert set(json.loads(f.read_text(encoding="utf-8"))["mcp_servers"]) == {"autre", "internet", "navigateur"}
+    monkeypatch.setattr(malo_ia.outils, "propose", lambda: False)
     monkeypatch.setitem(malo_ia.C, "internet", {"propose": False})
     malo_ia.brancher_internet({"famille": "a", "modele": "b"})
     assert set(json.loads(f.read_text(encoding="utf-8"))["mcp_servers"]) == {"autre"}
+
+
+def test_perplexity_passe_avant_tavily_et_explique_ses_refus(tmp_path, monkeypatch):
+    f = tmp_path / ".env"
+    f.write_text("PERPLEXITY_API_KEY=cle-p\nTAVILY_API_KEY=cle-t\n", encoding="utf-8")
+    monkeypatch.setattr(recherche_web, "FICHIER_CLE", f)
+    vus = []
+
+    def faux(adresse, donnees=None, entetes=None):
+        vus.append((adresse, json.loads(donnees), entetes["Authorization"]))
+        return {"results": [{"title": "T", "url": "https://example.com/p", "snippet": "S", "date": "2026-12-01"}, {"title": "U", "url": "https://example.com/q", "snippet": None}]}
+
+    monkeypatch.setattr(recherche_web, "interroger", faux)
+    texte = recherche_web.chercher_web("prix cuivre")
+    assert "par Perplexity" in texte and "[2026-12-01] S" in texte and "cle-p" not in texte and "https://example.com/p" in recherche_web.trouvees
+    assert vus[0][0] == recherche_web.PERPLEXITY and vus[0][1]["query"] == "prix cuivre" and vus[0][2] == "Bearer cle-p"
+
+    def refuse(*a, **k):
+        raise recherche_web.Erreur("Le site a refusé la demande (code 401).", 401)
+
+    monkeypatch.setattr(recherche_web, "interroger", refuse)
+    with pytest.raises(recherche_web.Erreur, match="Perplexity refuse.*clé") as e:
+        recherche_web.chercher_web("prix cuivre")
+    assert "cle-p" not in str(e.value)
+    f.write_text("PERPLEXITY_API_KEY=\nTAVILY_API_KEY=cle-t\n", encoding="utf-8")
+    assert "Tavily" in recherche_web.moteur_de_recherche()[0]

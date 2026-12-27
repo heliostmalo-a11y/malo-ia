@@ -18,6 +18,8 @@ DEFAUT = {
     "rag": {"actif": False, "service": "http://127.0.0.1:8790", "racine": ""},
     # Affiche le bouton de recherche Internet, éteint à chaque ouverture.
     "internet": {"propose": True},
+    # Navigateur piloté par l'IA (Playwright et son Firefox, installés à part), seulement avec Internet allumé.
+    "navigateur": {"propose": False},
     # Arrête Ollama pendant l'usage pour libérer la carte graphique, puis le relance.
     # « modele » est l'IA de la petite version rapide ; « modeles », le dossier où elle est rangée (vide : celui de Malo-IA).
     "ollama": {"suspendre": False, "programme": "", "modele": "qwen3-vl:4b-instruct", "modeles": ""},
