@@ -187,10 +187,9 @@ def _proposition(monkeypatch, tmp_path, reponse, installe=False, famille="inklin
     return ecrits, questions, fenetres
 
 
-def test_ia_rapide_installee_puis_choisie(monkeypatch, tmp_path):
+def test_les_deux_petites_ia_proposees_meme_si_une_est_installee(monkeypatch, tmp_path):
     ecrits, questions, fenetres = _proposition(monkeypatch, tmp_path, P.OUI, installe=True)
-    assert len(questions) == 1 and not fenetres
-    assert ecrits[0]["famille"] == "ollama" and ecrits[0]["modele"] == P.RAPIDE and ecrits[0]["contexte"] == "8k"
+    assert len(questions) == 1 and fenetres == [(P.RAPIDE, P.SAVANTE)] and not ecrits
 
 
 def test_ia_rapide_a_telecharger(monkeypatch, tmp_path):

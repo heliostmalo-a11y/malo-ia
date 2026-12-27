@@ -216,6 +216,21 @@ APROPOS = (
 TROP_LONG = "Cette conversation est trop longue pour la mémoire de l'IA. Ouvrez une nouvelle conversation, ou augmentez « Longueur de texte retenue » dans Réglages."
 
 
+CARTE_PLEINE = "La carte graphique est pleine : la conversation ne tient plus dessus. Fermez les logiciels qui utilisent la carte, ou réduisez « Longueur de texte retenue » dans Réglages."
+
+
+def traduire_panne(ligne):
+    """Une ligne de réponse en direct : la panne « carte pleine » du moteur est mise en français, le reste est inchangé."""
+    if b"not enough VRAM" not in ligne or b'"error"' not in ligne or not ligne.startswith(b"data:"):
+        return ligne
+    try:
+        j = json.loads(ligne[5:])
+        j["error"]["message"] = CARTE_PLEINE
+    except (ValueError, KeyError, TypeError):
+        return ligne
+    return b"data: " + json.dumps(j, ensure_ascii=False).encode() + b"\n"
+
+
 def traduire_refus(b):
     """Le refus du moteur pour une conversation trop longue, en français. Les autres réponses sont inchangées."""
     if b"exceeds the context window" not in b:
@@ -375,7 +390,7 @@ class H(BaseHTTPRequestHandler):
                                 fait = True
                         except Exception:
                             fait = True
-                    s.wfile.write(l)
+                    s.wfile.write(traduire_panne(l))
                     if l == b"\n":
                         s.wfile.flush()
             else:

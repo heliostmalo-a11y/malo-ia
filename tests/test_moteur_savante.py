@@ -191,6 +191,13 @@ def test_malo_ia_lance_le_bon_moteur(dossier, monkeypatch):
     assert "internet" in json.loads(M.CONFIG.read_text(encoding="utf-8")).get("mcp_servers", {}) or not malo_ia.C["internet"]["propose"]
 
 
+def test_carte_pleine_en_francais():
+    panne = b'data: {"error": {"message": "not enough VRAM to grow the attention cache to 24576 rows", "type": "server_error"}}\n'
+    assert json.loads(passerelle.traduire_panne(panne)[5:])["error"] == {"message": passerelle.CARTE_PLEINE, "type": "server_error"}
+    for autre in (b"\n", b'data: {"choices": [{"delta": {"content": "not enough VRAM"}}]}\n', b'data: not enough VRAM "error"\n'):
+        assert passerelle.traduire_panne(autre) == autre
+
+
 def test_conversation_trop_longue_en_francais():
     refus = b'{"error": {"message": "request exceeds the context window: prompt (24521 tokens)"}}'
     assert json.loads(passerelle.traduire_refus(refus))["error"]["message"] == passerelle.TROP_LONG

@@ -49,7 +49,7 @@ PILOTE_MINIMAL = "580.65"  # comme le moteur de Strata compilé avec la même ve
 CONTEXTES = [8192, 16384, 32768]
 PETITE_CARTE = 10 * 2**30
 # Conseillés par PolyStrata pour une petite carte : moins de transferts, environ 98 % de mots identiques.
-# « vram-pool » déplace la mémoire de la carte vers la conversation quand elle s'allonge : sans lui, un long texte est refusé sur une carte pleine.
+# « vram-pool » déplace la mémoire de la carte vers la conversation quand elle s'allonge. Un long texte a été refusé une fois sans lui, carte pleine.
 OPTIONS_PETITE_CARTE = ["--attn-requant", "q5_k", "--loop-bf16", "--tail-skip", "4", "--vram-pool"]
 RESERVE_MINIMALE = 256  # Mio, limite du moteur
 DELAI_DEMARRAGE = 600
@@ -196,7 +196,7 @@ def demarrer(regl, port=None):
     arreter()
     debut = time.time()
     sortie = config.ETAT / "serveur_savante.log"
-    a, k = python_strata(config.APP / "lanceur_savante.py", racine_strata(), "--engine", "strata", "--config", CONFIG, "--port", port, "--no-api-key")
+    a, k = python_strata(config.APP / "lanceur_savante.py", racine_strata(), "--engine", "strata", "--config", CONFIG, "--host", "127.0.0.1", "--port", port, "--no-api-key")
     with open(sortie, "w", encoding="utf-8") as f:
         serveur = subprocess.Popen(a, stdout=f, stderr=f, cwd=str(racine_strata()), **k)
     travail = attacher(serveur)

@@ -31,7 +31,7 @@ IAS = {
     LEGER: {"famille": "qwen", "nom": "Grande IA allégée, moins précise", "ram": 30, "vram": 7, "licence": LICENCE_QWEN},
     RAPIDE: {"famille": moteur_ollama.FAMILLE, "nom": "Petite IA rapide, la moins savante", "ram": 14.5, "vram": 5.5, "licence": LICENCE_RAPIDE},
     SAVANTE: {"famille": moteur_savante.FAMILLE, "nom": "Petite IA savante, ne lit pas les images", "ram": 14.5, "vram": 5.5, "licence": LICENCE_APACHE},
-    PETIT: {"famille": "inkling-2-mini", "nom": "Petite IA savante, version précise, lente sur une carte de 8 Go", "ram": 14.5, "vram": 7.5, "licence": LICENCE_APACHE},
+    PETIT: {"famille": "inkling-2-mini", "nom": "Petite IA savante, version précise, plus lente", "ram": 14.5, "vram": 7.5, "licence": LICENCE_APACHE},
 }
 WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 GO = 1e9
@@ -95,10 +95,7 @@ def proposer_rapide(demander):
             REFUS_RAPIDE.touch()
         if reponse != OUI:
             return
-        x = next((x for x in R.catalogue() if x["modele"] in (RAPIDE, SAVANTE) and x["installe"]), None)
-        if x:
-            R.ecrire(reglages_de_depart(x["modele"], x["ram"]))
-        elif not ouvrir((RAPIDE, SAVANTE)):
+        if not ouvrir((RAPIDE, SAVANTE)):
             R.journal("ia rapide : installation non terminee, l'ancienne IA est gardee")
     except Exception as e:  # la proposition ne doit jamais empêcher d'ouvrir l'IA déjà installée
         R.journal("ia rapide : proposition impossible", repr(e)[:200])
@@ -391,11 +388,10 @@ class Fenetre:
         s.modeles = {x["modele"]: x for x in modeles}
         s.choix.set(conseil if conseil in s.modeles else next(iter(s.modeles)))
         for m, x in s.modeles.items():
-            t = "%s : %.0f Go à télécharger, %.0f Go de place%s" % (
-                IAS[m]["nom"], x["telechargement"], place_necessaire(x) / GO, " (conseillée)" if m == conseil else "",
-            )  # fmt: skip
+            place = "déjà installée" if x["installe"] else "%.0f Go à télécharger, %.0f Go de place" % (x["telechargement"], place_necessaire(x) / GO)
+            t = "%s : %s%s" % (IAS[m]["nom"], place, " (conseillée)" if m == conseil else "")
             tk.Radiobutton(
-                s.zone, text=t, value=m, variable=s.choix, command=s.montrer_licence, bg=FOND, fg=TEXTE, selectcolor=FOND, activebackground=FOND,
+                s.zone, text=t, value=m, variable=s.choix, command=s.changer_choix, bg=FOND, fg=TEXTE, selectcolor=FOND, activebackground=FOND,
                 activeforeground=TEXTE, font=("Segoe UI", 10),
             ).pack(anchor="w")  # fmt: skip
         s.texte("Place libre sur %s : %.0f Go" % (R.LOCAL.upper(), s.disque["libre"] / GO), 9, DISCRET, s.zone).pack(anchor="w", padx=24)
@@ -435,8 +431,18 @@ class Fenetre:
         s.licence = nom
         s.case.config(text="J'accepte la licence de l'IA (%s)." % nom)
 
+    def installee(s):
+        return s.modeles[s.choix.get()]["installe"]
+
+    def changer_choix(s):
+        s.montrer_licence()
+        s.boutons_depart()
+
     def boutons_depart(s):
         s.vider(s.boutons)
+        if s.installee():
+            s.bouton("Choisir cette IA", s.terminer, True)
+            return
         s.bouton("Télécharger l'IA", s.telecharger, True)
         s.bouton("L'IA est déjà sur un disque…", s.depuis_disque)
 

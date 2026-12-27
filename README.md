@@ -68,7 +68,7 @@ D'autres logiciels savent aussi partager une IA entre la carte et la mémoire. I
 | Grande allégée (Q2_0) | 8 Go | 32 Go | 66 Go | aucun |
 | Petite et rapide ([Qwen3-VL 4B](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct)) | 6 Go | 16 Go | 5 Go avec son moteur | sur le PC ci-dessus seulement |
 | Petite et savante (Inkling-2-Mini UD-Q2_K_XL) | 6 Go | 16 Go | 10 Go avec son moteur | sur le PC ci-dessus seulement |
-| Petite, version précise (Inkling-2-Mini SQ-10) | 8 Go | 16 Go | 12 Go | sur un portable (voir dessous) |
+| Petite et savante, version précise (Inkling-2-Mini SQ-10) | 8 Go | 16 Go | 12 Go | sur un portable (voir dessous) |
 
 - La petite IA rapide (4 milliards de paramètres) est conseillée pour une carte de 6 Go : elle en occupe environ 4,6, donc elle devrait y tenir entièrement. Elle lit les images et cherche sur Internet, mais retient environ 12 pages et sait moins de choses. Sa vitesse sur un portable reste à mesurer.
 - Elle utilise [Ollama](https://github.com/ollama/ollama) (licence MIT), dans un serveur séparé. Un Ollama déjà installé garde ses modèles et ses réglages.
