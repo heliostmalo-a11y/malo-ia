@@ -188,7 +188,7 @@ py -m pip install --target "D:\Malo-IA\python\Lib\site-packages" --python-versio
 D:\Malo-IA\python\python.exe -m playwright install firefox
 ```
 
-Mettez ensuite `"navigateur": {"propose": true}` dans `config.json`, puis rouvrez Malo-IA. Il ne fonctionne pas avec la petite IA rapide, et n'a pas été essayé avec la petite IA savante. L'IA ne peut pas remplir les champs reconnus comme mot de passe ou paiement, et les sites ouverts n'atteignent ni le PC ni le réseau local. Elle peut se tromper : lisez chaque demande avant d'accepter.
+Mettez ensuite `"navigateur": {"propose": true}` dans `config.json`, puis rouvrez Malo-IA. Il ne fonctionne pas avec la petite IA rapide. Il a été essayé avec Playwright 1.54. L'IA ne peut pas remplir les champs reconnus comme mot de passe ou paiement, et les sites ouverts n'atteignent ni le PC ni le réseau local. Elle peut se tromper : lisez chaque demande avant d'accepter.
 
 ## Confidentialité
 
