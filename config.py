@@ -3,7 +3,7 @@
 import json
 import pathlib
 
-VERSION = "0.6.1"  # affichée dans la fenêtre, et vérifiée par installation/fabriquer.py
+VERSION = "0.6.2"  # affichée dans la fenêtre, et vérifiée par installation/fabriquer.py
 APP = pathlib.Path(__file__).resolve().parent
 RACINE = APP.parent
 FICHIER = RACINE / "config.json"

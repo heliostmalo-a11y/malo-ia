@@ -867,6 +867,10 @@ def suivi():
 def api(methode, ch, corps):
     try:
         if methode == "GET":
+            if ch == "/reglages/outils":
+                import connexions
+
+                return 200, {"outils": connexions.lister(lire()["images"] != "off")}
             if ch == "/reglages/programmes":
                 return 200, {"programmes": programmes.lister()}
             return 200, (etat() if ch == "/reglages/etat" else suivi() if ch == "/reglages/suivi" else None)
@@ -893,6 +897,11 @@ def api(methode, ch, corps):
             r = programmes.fermer(str(j.get("cle")), j.get("forcer") is True)
             depart.mesurer_occupants()
             return 200, r
+        if ch == "/reglages/cles":
+            import connexions
+
+            connexions.ouvrir_cles()
+            return 200, {"ok": True}
         if ch == "/reglages/annuler":
             stop.set()
             return 200, {"ok": True}

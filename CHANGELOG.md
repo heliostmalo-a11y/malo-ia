@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.2 - 2026-12-27 (version d'essai)
+
+- Réglages : partie « Outils et connexions », avec chaque outil de l'IA, son état et comment s'en servir. Un bouton ouvre le fichier des clés.
+
 ## 0.6.1 - 2026-12-27 (version d'essai)
 
 - Le numéro de version s'affiche à côté du nom, pendant le chargement et dans « À propos ».

@@ -29,8 +29,10 @@ function dessiner(){
   const tuile=(titre,gros,cle)=>{const x=el("div","rg-tuile");x.append(el("small","",titre));const v=el("b","",gros);x.append(v);if(cle){v.dataset.v=cle;const j=el("div","rg-jauge"),i=el("i","ia");i.dataset.j=cle;j.append(i);x.append(j)}T.append(x);return x};
   tuile("Modèle utilisé",cat?cat.titre:"Aucun").append(el("small","",cat?cat.modele+", "+Math.round(cat.telechargement)+" Go sur le disque":""));
   tuile("Mémoire du PC","","rg-ram");const tg=tuile("Carte graphique"+(E.carte?" "+E.carte.nom:""),"","rg-gpu"),oc=el("small","rg-occ");tg.append(oc);
-  const courant=el("section","st-card"),choix=el("section","st-card"),range=el("details","st-card rg-pli"),progs=el("details","st-card rg-pli"),moteurs=el("details","st-card rg-pli");g.append(courant,progs,choix,range,moteurs);
+  const courant=el("section","st-card"),choix=el("section","st-card"),range=el("details","st-card rg-pli"),progs=el("details","st-card rg-pli"),outil=el("details","st-card rg-pli"),moteurs=el("details","st-card rg-pli");g.append(courant,outil,progs,choix,range,moteurs);
   const pli=(d,nom,titre,sous)=>{const h=el("summary"),x=el("div");x.append(el("h2","",titre),el("small","",sous));h.append(x);d.append(h);d.open=!!V.dataset[nom];d.ontoggle=()=>{V.dataset[nom]=d.open?"1":"";requestAnimationFrame(liens)}};
+  // ---- outils et connexions
+  pli(outil,"outils","Outils et connexions","Ce que l'IA sait utiliser, ce qui est branché et ce qui reste à compléter.");const zo=el("div","rg-outils");outil.append(zo);const ouvre=outil.ontoggle;outil.ontoggle=()=>{ouvre();if(outil.open&&!zo.childElementCount)connexions(zo)};if(outil.open)connexions(zo);
   // ---- programmes ouverts
   pli(progs,"progs","Programmes en mémoire","Voir ce qui prend de la place, et fermer ce qui ne sert pas. L'IA profite de la place libérée à sa prochaine ouverture.");const zp=el("div","rg-progs");progs.append(zp);const bascule=progs.ontoggle;progs.ontoggle=()=>{bascule();if(progs.open&&!zp.childElementCount)programmes(zp)};if(progs.open)programmes(zp);
   // ---- schema
@@ -72,6 +74,11 @@ function dessiner(){
   const rz=el("button","rg-lien","Remettre les paramètres d'origine");rz.onclick=()=>{R={...JSON.parse(JSON.stringify(E.defaut)),famille:R.famille,modele:R.modele,placement:R.placement};const m=E.catalogue.find(m=>m.famille===R.famille&&m.modele===R.modele);if(m)adapter(m);dessiner()};dt.append(rz);
   const p=el("div","rg-pied");p.id="rg-pied";p.setAttribute("role","status");g.append(p);pied();jauges(E);requestAnimationFrame(liens);V.scrollTop=y;
 }
+async function connexions(z){
+  if(!z.childElementCount)z.append(el("small","","Lecture des outils…"));let L;try{L=(await appel("outils")).outils}catch(e){z.replaceChildren(el("small","rg-err",e.message));return}
+  z.replaceChildren();let groupe="";for(const o of L){if(o.groupe!==groupe){groupe=o.groupe;z.append(el("h3","",groupe+(groupe==="Internet"?", quand « Internet : oui » est allumé sous la question":"")))}
+    const r=el("div","rg-outil"),x=el("div");x.append(el("b","",o.nom),el("small","",o.detail));r.append(x,el("span","rg-etat "+o.etat,o.resume));z.append(r)}
+  const p=el("div","rg-l"),k=el("button","st-btn st-btn--secondary","Ouvrir le fichier des clés"),a=el("button","rg-lien","Actualiser la liste");k.onclick=async()=>{try{await appel("cles",{});dire("Le fichier des clés est ouvert dans le Bloc-notes. Enregistrez-le, puis actualisez la liste.")}catch(e){dire(e.message,1)}};a.onclick=()=>connexions(z);p.append(k,a);z.append(p)}
 async function programmes(z,note){
   if(!z.childElementCount)z.append(el("small","","Lecture des programmes…"));let L;try{L=(await appel("programmes")).programmes}catch(e){z.replaceChildren(el("small","rg-err",e.message));return}
   z.replaceChildren();const t=el("div","rg-prog rg-prog-tete");t.append(el("span","","Programme"),el("span","","Mémoire"),el("span","","Carte"),el("span"));z.append(t);
