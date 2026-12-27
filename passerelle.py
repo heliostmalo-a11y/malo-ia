@@ -215,13 +215,13 @@ ONGLET = (
     + b"</span></button>"
 )
 VUE = b'<section class="view view--reglages" id="view-reglages" role="tabpanel" aria-labelledby="tab-btn-reglages" hidden></section>'
-ATTENTE = (config.APP / "attente.html").read_text(encoding="utf-8").replace("/*NOM*/", NOM_HTML).encode()
+ATTENTE = (config.APP / "attente.html").read_text(encoding="utf-8").replace("/*NOM*/", NOM_HTML).replace("/*VERSION*/", config.VERSION).encode()
 VRAI_NOM = {"polystrata": "(Inkling-2-Mini 26B)", "ollama": "(Qwen3-VL 4B)"}  # ces deux IA portent un nom à nous
 PASTILLE = b'<span class="st-pill" id="pill"'
-MARQUE = ('<span class="st-header__brand"><img src="logo.svg" width="28" height="28" alt=""><span>' + NOM_HTML + "</span></span>").encode()
+MARQUE = ('<span class="st-header__brand"><img src="logo.svg" width="28" height="28" alt=""><span>' + NOM_HTML + '</span><span class="ia-version" title="Version de l\'interface">' + config.VERSION + "</span></span>").encode()
 APROPOS = (
-    """<div class="st-card" style="order:99"><h2 class="card-title">%s</h2><p>Fenêtre, choix des dossiers et réglages : projet %s.</p><p class="muted">Moteur : <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata</a>, © 2026 Niko1221 and the Strata contributors, licence MIT. La petite IA rapide utilise <a href="https://github.com/ollama/ollama" target="_blank" rel="noopener noreferrer">Ollama</a>, © Ollama, licence MIT. La petite IA savante utilise <a href="https://github.com/simplexai-labs/PolyStrata" target="_blank" rel="noopener noreferrer">PolyStrata</a>, © 2026 VecSzn and the PolyStrata contributors, licence MIT. Les modèles gardent la licence de leurs auteurs.</p></div>"""
-    % (NOM_HTML, NOM_HTML)
+    """<div class="st-card" style="order:99"><h2 class="card-title">%s</h2><p>Version %s</p><p>Fenêtre, choix des dossiers et réglages : projet %s.</p><p class="muted">Moteur : <a href="https://github.com/Niko1221/Strata" target="_blank" rel="noopener noreferrer">Strata</a>, © 2026 Niko1221 and the Strata contributors, licence MIT. La petite IA rapide utilise <a href="https://github.com/ollama/ollama" target="_blank" rel="noopener noreferrer">Ollama</a>, © Ollama, licence MIT. La petite IA savante utilise <a href="https://github.com/simplexai-labs/PolyStrata" target="_blank" rel="noopener noreferrer">PolyStrata</a>, © 2026 VecSzn and the PolyStrata contributors, licence MIT. Les modèles gardent la licence de leurs auteurs.</p></div>"""
+    % (NOM_HTML, config.VERSION, NOM_HTML)
 ).encode()
 
 

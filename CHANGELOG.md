@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 - 2026-12-27 (version d'essai)
+
+- Le numéro de version s'affiche à côté du nom, pendant le chargement et dans « À propos ».
+
 ## 0.6.0 - 2026-12-27 (version d'essai)
 
 - Météo d'une ville, sans clé, quand Internet est allumé : temps actuel, prochaines heures, jusqu'à 14 jours (Open-Meteo).

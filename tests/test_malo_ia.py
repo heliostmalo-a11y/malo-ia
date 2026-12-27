@@ -196,3 +196,10 @@ def test_perplexity_passe_avant_tavily_et_explique_ses_refus(tmp_path, monkeypat
     assert "cle-p" not in str(e.value)
     f.write_text("PERPLEXITY_API_KEY=\nTAVILY_API_KEY=cle-t\n", encoding="utf-8")
     assert "Tavily" in recherche_web.moteur_de_recherche()[0]
+
+
+def test_version_affichee_partout():
+    page = '<head></head><a class="st-header__brand">Strata</a><nav class="st-tabs"></nav><div class="about-head"><label></label></div><main></main><body></body>'
+    t = passerelle.habiller(page.encode()).decode()
+    assert t.count(passerelle.config.VERSION) == 2 and "ia-version" in t
+    assert ("Version " + passerelle.config.VERSION).encode() in passerelle.attente()

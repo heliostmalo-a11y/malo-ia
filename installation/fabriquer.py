@@ -99,6 +99,9 @@ def main():
     if subprocess.run(["git", "-C", str(DEPOT), "status", "--porcelain"], capture_output=True, text=True).stdout and not a.essai:
         raise SystemExit("Le dépôt contient des changements non enregistrés.")
 
+    if 'VERSION = "%s"' % a.version not in (DEPOT / "config.py").read_text(encoding="utf-8"):
+        raise SystemExit("La version demandée n'est pas celle de config.py, affichée dans la fenêtre.")
+
     contenu = a.travail / "contenu"
     if contenu.exists():
         shutil.rmtree(contenu)
