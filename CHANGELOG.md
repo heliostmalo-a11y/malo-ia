@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.1 - non publiée
+
+- PC modestes : après une mise à jour, Malo-IA propose à l'ouverture de passer à la petite IA rapide si l'IA installée est trop grosse pour la carte. L'ancienne reste installée.
+
 ## 0.5.0 - 2026-12-26 (version d'essai)
 
 - PC modestes : une petite IA rapide (Qwen3-VL 4B) occupe environ 4,6 Go de la carte, pour tenir entièrement sur 6 Go. Elle lit les images et cherche sur Internet. Vitesse à mesurer sur un portable.

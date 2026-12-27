@@ -59,12 +59,47 @@ ETAPES = (
 )
 
 
+OUI, NON = 6, 7  # réponses des boîtes de Windows
+REFUS_RAPIDE = config.ETAT / "ia_rapide_refusee"
+PROPOSITION = (
+    "L'IA actuelle est trop grosse pour votre carte graphique : elle écrit lentement.\n\n"
+    "Une IA plus petite est prévue pour cette carte. Elle sait moins de choses et retient environ 12 pages. Téléchargement : 5 Go.\n\n"
+    "Passer à l'IA rapide ? L'ancienne reste installée : vous pourrez y revenir dans les Réglages."
+)
+
+
 def necessaire():
     try:
         return not any(x["installe"] for x in R.catalogue()) and not any(x["installe"] for x in R.catalogue(True))
     except Exception as e:
         R.journal("premiere ouverture : liste illisible", repr(e)[:200])
         return False
+
+
+def rapide_a_proposer(regl, ram, carte):
+    """Vrai si ce PC garde la petite IA lente alors que l'IA rapide est conseillée pour sa carte, et qu'elle n'a pas été refusée."""
+    if regl["famille"] != IAS[PETIT]["famille"] or not carte or REFUS_RAPIDE.exists():
+        return False
+    return modele_conseille(ram, carte["total"] / 2**30) == RAPIDE
+
+
+def proposer_rapide(demander):
+    """Propose l'IA rapide à l'ouverture. « demander » affiche une question et rend 6 (oui), 7 (non) ou autre chose sans réponse."""
+    try:
+        if not rapide_a_proposer(R.lire(), psutil.virtual_memory().total / 2**30, R.carte()):
+            return
+        reponse = demander(PROPOSITION)
+        if reponse == NON:
+            REFUS_RAPIDE.touch()
+        if reponse != OUI:
+            return
+        x = next((x for x in R.catalogue() if x["modele"] == RAPIDE), None)
+        if x and x["installe"]:
+            R.ecrire(reglages_de_depart(RAPIDE, x["ram"]))
+        elif not ouvrir(RAPIDE):
+            R.journal("ia rapide : installation non terminee, l'ancienne IA est gardee")
+    except Exception as e:  # la proposition ne doit jamais empêcher d'ouvrir l'IA déjà installée
+        R.journal("ia rapide : proposition impossible", repr(e)[:200])
 
 
 def modeles_possibles(ram, vram):
@@ -264,7 +299,8 @@ def duree(s):
 
 
 class Fenetre:
-    def __init__(s):
+    def __init__(s, seule=None):
+        s.seule = seule
         s.fini = s.occupe = False
         s.suite = []
         s.mesures = []
@@ -323,7 +359,7 @@ class Fenetre:
             controles = controler(config.BASE, ram, carte, disque, webview2_present())
             vram = carte["total"] / 2**30 if carte else 0
             connus = {(x["famille"], x["modele"]): x for x in R.catalogue() if x["dossier"]}
-            modeles = [connus[IAS[m]["famille"], m] for m in modeles_possibles(ram, vram) if (IAS[m]["famille"], m) in connus]
+            modeles = [connus[IAS[m]["famille"], m] for m in modeles_possibles(ram, vram) if (IAS[m]["famille"], m) in connus and s.seule in (None, m)]
             s.examen = (controles, modeles, modele_conseille(ram, vram), disque)
         except Exception as e:
             R.journal("controle du PC", repr(e)[:300])
@@ -527,9 +563,9 @@ class Fenetre:
         s.r.after(500, s.battement)
 
 
-def ouvrir():
-    """Vrai si l'IA est installée et que l'utilisateur veut ouvrir le programme."""
-    f = Fenetre()
+def ouvrir(seule=None):
+    """Vrai si l'IA est installée et que l'utilisateur veut ouvrir le programme. « seule » : ne proposer que cette IA."""
+    f = Fenetre(seule)
     f.battement()
     f.r.mainloop()
     f.r.destroy()

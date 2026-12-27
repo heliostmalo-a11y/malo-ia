@@ -383,6 +383,8 @@ def main():
     if premiere_fois.necessaire() and not premiere_fois.ouvrir():
         log("installation non terminee")
         return
+    if "--sans-question" not in sys.argv:
+        premiere_fois.proposer_rapide(lambda t: boite(t, 0x4 | 0x20, 120000))
     regl = R.lire()
     if (
         regl["question_nuit"]

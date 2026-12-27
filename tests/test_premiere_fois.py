@@ -171,3 +171,43 @@ def test_avancement_du_moteur(tmp_path):
     assert R.avancement_moteur(ANNONCE, [f, tmp_path / "parti.part"]) == (R.ETAPE_MOTEUR, 1000, 446 * 10**6)
     assert R.avancement_moteur(ANNONCE + "  Test-starting the engine for Inkling-2-Mini 0.1.83\n", [f]) == (R.ETAPE_MOTEUR_FIN, 0, 0)
     assert R.avancement_moteur(ANNONCE + "  Engine for Inkling-2-Mini 0.1.83 (cuda) is installed.\n", [f]) is None
+
+
+def _proposition(monkeypatch, tmp_path, reponse, installe=False, famille="inkling-2-mini", vram=6, ouverte=True):
+    ecrits, questions, fenetres = [], [], []
+    monkeypatch.setattr(P, "REFUS_RAPIDE", tmp_path / "refus")
+    monkeypatch.setattr(P.R, "lire", lambda: {"famille": famille, "modele": "SQ-10"})
+    monkeypatch.setattr(P.R, "carte", lambda: {"nom": "carte", "total": vram * 2**30})
+    monkeypatch.setattr(P.psutil, "virtual_memory", lambda: type("M", (), {"total": 15.6 * 2**30})())
+    monkeypatch.setattr(P.R, "catalogue", lambda *a: [{"famille": "ollama", "modele": P.RAPIDE, "installe": installe, "ram": 4}])
+    monkeypatch.setattr(P, "accelerateur_present", lambda: False)
+    monkeypatch.setattr(P.R, "ecrire", ecrits.append)
+    monkeypatch.setattr(P, "ouvrir", lambda seule=None: fenetres.append(seule) or ouverte)
+    P.proposer_rapide(lambda t: questions.append(t) or reponse)
+    return ecrits, questions, fenetres
+
+
+def test_ia_rapide_installee_puis_choisie(monkeypatch, tmp_path):
+    ecrits, questions, fenetres = _proposition(monkeypatch, tmp_path, P.OUI, installe=True)
+    assert len(questions) == 1 and not fenetres
+    assert ecrits[0]["famille"] == "ollama" and ecrits[0]["modele"] == P.RAPIDE and ecrits[0]["contexte"] == "8k"
+
+
+def test_ia_rapide_a_telecharger(monkeypatch, tmp_path):
+    ecrits, _, fenetres = _proposition(monkeypatch, tmp_path, P.OUI, ouverte=False)
+    assert fenetres == [P.RAPIDE] and not ecrits
+
+
+def test_ia_rapide_refusee_une_fois_pour_toutes(monkeypatch, tmp_path):
+    assert len(_proposition(monkeypatch, tmp_path, P.NON)[1]) == 1
+    assert _proposition(monkeypatch, tmp_path, P.NON)[1] == []
+
+
+def test_ia_rapide_sans_reponse_redemandee(monkeypatch, tmp_path):
+    assert len(_proposition(monkeypatch, tmp_path, 32000)[1]) == 1
+    assert len(_proposition(monkeypatch, tmp_path, 32000)[1]) == 1
+
+
+def test_ia_rapide_pas_proposee_ailleurs(monkeypatch, tmp_path):
+    assert _proposition(monkeypatch, tmp_path, P.OUI, vram=12)[1] == []
+    assert _proposition(monkeypatch, tmp_path, P.OUI, famille="ollama")[1] == []
