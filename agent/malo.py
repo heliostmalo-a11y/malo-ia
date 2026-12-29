@@ -27,6 +27,7 @@ ICONES = (
 INSTALLER_CLAUDE = "irm https://claude.ai/install.ps1 | iex"
 OUTILS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep"
 ATTENTE_OUVERTURE = 240
+FENETRE = "--fenetre"  # ajouté par le bouton « Coder » : la fenêtre n'appartient qu'à l'agent
 # Imposé à chaque lancement : Claude Code propose de rendre le mode automatique permanent, or une IA locale juge mal les risques.
 MODE = "manual"
 CONSIGNES = """# Consignes de l'agent Malo-IA
@@ -143,34 +144,54 @@ def trouver_claude():
     return shutil.which("claude") or (str(seul) if seul.is_file() else None)
 
 
+def empechement():
+    """(code, explication) si l'agent ne peut pas marcher sur ce PC ou avec l'IA choisie, sinon None."""
+    if famille_actuelle() == "ollama":
+        return 5, (
+            "La commande malo ne marche pas avec la petite IA rapide : sa mémoire de conversation est trop courte pour cet usage.\n"
+            "Pour l'utiliser, choisissez une autre IA dans l'onglet Réglages de Malo-IA."
+        )
+    if famille_actuelle() == "polystrata" and contexte_actuel() < CONTEXTE_AGENT:
+        return 5, (
+            "La mémoire de conversation de la petite IA savante est trop courte pour la commande malo.\n"
+            "Dans l'onglet Réglages de Malo-IA, mettez « Longueur de texte retenue » sur « Moyenne », puis recommencez."
+        )
+    if not trouver_claude():
+        return 3, (
+            "Il manque Claude Code, le logiciel gratuit qui sert d'agent. Aucun compte n'est nécessaire avec l'IA locale.\n"
+            "Pour l'installer, collez cette ligne dans PowerShell, puis recommencez :\n\n    " + INSTALLER_CLAUDE + "\n"
+        )
+    return None
+
+
 def main():
     ici = pathlib.Path.cwd()
     if ici == pathlib.Path(ici.anchor) or ici == pathlib.Path.home():
         print("Placez-vous d'abord dans le dossier de travail, par exemple :  cd D:\\MonProjet")
         print("Lancé ici, l'agent aurait accès à tout le disque ou à tout votre dossier personnel.")
         return 2
-    if famille_actuelle() == "ollama":
-        print("La commande malo ne marche pas avec la petite IA rapide : sa mémoire de conversation est trop courte pour cet usage.")
-        print("Pour l'utiliser, choisissez une autre IA dans l'onglet Réglages de Malo-IA.")
-        return 5
-    if famille_actuelle() == "polystrata" and contexte_actuel() < CONTEXTE_AGENT:
-        print("La mémoire de conversation de la petite IA savante est trop courte pour la commande malo.")
-        print("Dans l'onglet Réglages de Malo-IA, mettez « Longueur de texte retenue » sur « Moyenne », puis recommencez.")
-        return 5
-    claude = trouver_claude()
-    if not claude:
-        print("Il manque Claude Code, le logiciel gratuit qui sert d'agent. Aucun compte n'est nécessaire avec l'IA locale.")
-        print("Pour l'installer, collez cette ligne dans PowerShell, puis relancez malo :\n\n    " + INSTALLER_CLAUDE + "\n")
-        return 3
+    refus = empechement()
+    if refus:
+        print(refus[1])
+        return refus[0]
     if not pret() and not ouvrir_malo():
         print("Malo-IA ne répond pas. Ouvrez-la avec son icône, puis recommencez.")
         return 4
     preparer()
-    return subprocess.run(commande(claude, sys.argv[1:], modele_charge()), env=environnement(contexte_actuel())).returncode
+    return subprocess.run(commande(trouver_claude(), sys.argv[1:], modele_charge()), env=environnement(contexte_actuel())).returncode
 
 
 if __name__ == "__main__":
+    seule = FENETRE in sys.argv
+    if seule:
+        sys.argv.remove(FENETRE)
     try:
-        sys.exit(main())
+        code = main()
     except KeyboardInterrupt:
-        sys.exit(130)
+        code = 130
+    if seule and code:  # sinon la fenêtre se fermerait avant qu'on ait lu l'explication
+        try:
+            input("\nAppuyez sur Entrée pour fermer cette fenêtre.")
+        except (EOFError, KeyboardInterrupt):
+            pass
+    sys.exit(code)

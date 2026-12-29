@@ -77,7 +77,7 @@ def _pc(images):
         o = _outil("Sur ce PC", "Lecture à voix haute", ETEINT, "Non installé", "Une voix française lit les réponses, sur ce PC et sans Internet. À télécharger une seule fois : %s." % taille)
         yield {**o, "action": {"texte": "Installer la voix (%s)" % taille, "adresse": "voix"}}
     agent = shutil.which("malo") and shutil.which("claude")
-    yield _outil("Sur ce PC", "Agent « malo »", PRET if agent else ETEINT, "Prêt" if agent else "Non installé", "Crée et modifie les fichiers d'un dossier : tapez malo dans PowerShell, depuis ce dossier. Pas avec la petite IA rapide." if agent else "Demande Claude Code et la commande malo : voir le mode d'emploi.")
+    yield _outil("Sur ce PC", "Agent « malo »", PRET if agent else ETEINT, "Prêt" if agent else "Non installé", "Crée et modifie les fichiers d'un dossier : bouton « Coder » sous la question, ou malo dans PowerShell depuis ce dossier. Pas avec la petite IA rapide." if agent else "Demande Claude Code et la commande malo : voir le mode d'emploi.")
 
 
 def lister(images):

@@ -139,11 +139,19 @@ def ecouter(nom, f):
     threading.Thread(target=boucle, daemon=True).start()
 
 
+class Pont:
+    """Seule fonction de Windows offerte à la page : choisir un dossier."""
+
+    def choisir_dossier(self):
+        r = webview.windows[0].create_file_dialog(webview.FileDialog.FOLDER)
+        return r[0] if r else ""
+
+
 def main():
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(IDENTIFIANT)
     webview.settings["ALLOW_DOWNLOADS"] = True
     w = webview.create_window(
-        config.NOM, ADRESSE + "/?lang=fr", width=1200, height=900, min_size=(700, 500), text_select=True, zoomable=True
+        config.NOM, ADRESSE + "/?lang=fr", width=1200, height=900, min_size=(700, 500), text_select=True, zoomable=True, js_api=Pont()
     )
     g = Gardien(w)
     w.events.shown += lambda: threading.Timer(0.3, poser_icone).start()

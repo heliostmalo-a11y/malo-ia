@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.1 - 2026-12-29 (version d'essai)
+
+- Bouton « Coder » sous la question : donner un nom au projet ou choisir un dossier, et l'agent s'ouvre dedans, dans une fenêtre à part. Les derniers projets sont proposés. L'agent demande toujours votre accord avant de modifier un fichier ou de lancer une commande. Claude Code reste à installer à part ; s'il manque, la page explique comment faire.
+
 ## 0.7.0 - 2026-12-29 (version d'essai)
 
 - Recherche Internet sur tout le web, gratuite et sans clé (ddgs, par Yahoo), incluse dans l'installateur. Si elle ne répond pas, l'IA cherche dans Wikipédia et le dit.

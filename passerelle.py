@@ -2,6 +2,7 @@
 import html, http.client, json, re, threading, time, unicodedata, urllib.parse, urllib.request, pathlib, hashlib, math
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import coder
 import config
 import depart
 import outils
@@ -283,7 +284,7 @@ def habiller(b):
     if not n:
         journal("page du moteur inattendue : nom non remplace")
     b = re.sub(rb'(<div class="about-head">.*?</label>\s*</div>)', lambda m: m[1] + APROPOS, b, count=1, flags=re.S)
-    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script>' + (b'<script src="outils.js" defer></script>' if outils.propose() else b"") + (b'<script src="voix.js" defer></script>' if voix.installe() else b"") + b"</head>", 1)
+    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script><script src="coder.js" defer></script>' + (b'<script src="outils.js" defer></script>' if outils.propose() else b"") + (b'<script src="voix.js" defer></script>' if voix.installe() else b"") + b"</head>", 1)
     i = b.find(b"</nav>", b.find(b"st-tabs"))
     j = b.find(b"</main>")
     if i < 0 or j < 0:
@@ -346,7 +347,7 @@ class H(BaseHTTPRequestHandler):
                 )
             if s.command == "GET" and ch == "/logo.svg":
                 return s.envoyer(200, (config.APP / "logo.svg").read_bytes(), "image/svg+xml")
-            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css", "/outils.js", "/voix.js"):
+            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css", "/outils.js", "/voix.js", "/coder.js"):
                 return s.envoyer(
                     200, (config.APP / ch[1:]).read_bytes(), ("text/javascript" if ch.endswith("js") else "text/css") + "; charset=utf-8"
                 )
@@ -372,6 +373,20 @@ class H(BaseHTTPRequestHandler):
                     return s.envoyer(403, b'{"erreur":"refuse"}')
                 j = json.loads(s.rfile.read(k))
                 return s.envoyer(200, json.dumps({"ok": outils.repondre_demande(j.get("id"), j.get("accord"))}).encode())
+            if ch == "/coder" and s.command in ("GET", "POST"):
+                if s.command == "GET":
+                    return s.envoyer(200, json.dumps(coder.etat(), ensure_ascii=False).encode())
+                k = s.headers.get("Content-Length") or "0"
+                if not s.headers.get("Origin") or "json" not in (s.headers.get("Content-Type") or "") or not k.isdecimal() or int(k) > 5000:
+                    return s.envoyer(403, b'{"erreur":"refuse"}')
+                try:
+                    j = json.loads(s.rfile.read(int(k)))
+                    j = {"dossier": coder.ouvrir(j["dossier"], j.get("nom", ""))}
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    return s.envoyer(400, b'{"erreur":"Demande illisible."}')
+                except coder.Erreur as e:
+                    return s.envoyer(409, json.dumps({"erreur": str(e)}, ensure_ascii=False).encode())
+                return s.envoyer(200, json.dumps(j, ensure_ascii=False).encode())
             if s.command == "POST" and ch == "/voix":
                 k = s.headers.get("Content-Length") or "0"
                 if not s.headers.get("Origin") or "json" not in (s.headers.get("Content-Type") or "") or not k.isdecimal() or int(k) > 20_000:
