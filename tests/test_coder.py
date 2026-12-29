@@ -85,6 +85,7 @@ def test_route_coder(lances, tmp_path, monkeypatch):
     threading.Thread(target=s.serve_forever, daemon=True).start()
     port = s.server_address[1]
     monkeypatch.setattr(passerelle, "PORT", port)
+    monkeypatch.setitem(coder.config.C, "coder", {"accepter": False})
     monkeypatch.setattr(passerelle, "journal", lambda *a: None)
 
     def demander(methode, corps=None, origine=True):
@@ -95,7 +96,7 @@ def test_route_coder(lances, tmp_path, monkeypatch):
         return r.status, json.loads(r.read())
 
     try:
-        assert demander("GET") == (200, {"dossier": str(tmp_path / "Projets"), "recents": [], "refus": ""})
+        assert demander("GET") == (200, {"dossier": str(tmp_path / "Projets"), "recents": [], "refus": "", "accepter": False})
         demande = json.dumps({"dossier": str(tmp_path / "Projets"), "nom": "x", "boucle": "oui", "auto": 1, "commande": "calc"})
         assert demander("POST", demande, origine=False)[0] == 403 and not lances
         assert demander("POST", demande) == (200, {"dossier": str(tmp_path / "Projets" / "x")})

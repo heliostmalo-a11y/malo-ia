@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const RELANCE = 4000; // un second clic trop rapide ouvrirait deux agents
-  const BOUCLE = "malo.boucle", AUTO = "malo.auto";
+  const BOUCLE = "malo.boucle", AUTO = "malo.accepter";
   let bouton = null;
 
   const el = (nom, classe, texte) => {
@@ -100,7 +100,7 @@
       return c;
     };
     const boucle = aCocher(BOUCLE, "Continuer jusqu'à ce que ce soit fini", "Il est relancé tant qu'il reste des étapes. Il écrit les fichiers du projet sans demander.");
-    const auto = aCocher(AUTO, "Accepter tout seul", "Il écrit les fichiers et lance ses programmes Python ou JavaScript sans demander. Suppressions, installations et autres commandes attendent votre accord. Risque : un programme mal écrit peut toucher à d'autres fichiers du PC.");
+    const auto = aCocher(AUTO, "Accepter tout seul", "Dans le dossier du projet seulement, il écrit les fichiers et lance ses programmes Python sans demander. Un programme qui veut écrire ailleurs est bloqué. Suppressions, installations et autres commandes attendent votre accord.");
     const reprise = el("div", "malo-coder__recents"), pied = el("div", "malo-accord__pied");
     reprise.hidden = true;
     const oui = el("button", "malo-accord__oui");
@@ -127,6 +127,7 @@
       const e = await demander();
       if (!dossier.value) dossier.value = e.dossier;
       if (e.refus) signaler(e.refus);
+      if (localStorage.getItem(AUTO) === null) auto.checked = e.accepter;
       if (e.recents.length) {
         reprise.append(el("b", "", "Reprendre un projet"));
         for (const d of e.recents) {

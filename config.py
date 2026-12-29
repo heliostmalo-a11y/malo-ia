@@ -3,7 +3,7 @@
 import json
 import pathlib
 
-VERSION = "0.7.5"  # affichée dans la fenêtre, et vérifiée par installation/fabriquer.py
+VERSION = "0.7.6"  # affichée dans la fenêtre, et vérifiée par installation/fabriquer.py
 APP = pathlib.Path(__file__).resolve().parent
 RACINE = APP.parent
 FICHIER = RACINE / "config.json"
@@ -21,6 +21,8 @@ DEFAUT = {
     "internet": {"propose": True},
     # Navigateur piloté par l'IA (Playwright et son Firefox, installés à part), seulement avec Internet allumé.
     "navigateur": {"propose": False},
+    # Bouton « Coder » : case « Accepter tout seul » cochée tant que l'utilisateur n'a pas choisi.
+    "coder": {"accepter": False},
     # Arrête Ollama pendant l'usage pour libérer la carte graphique, puis le relance.
     # « modele » est l'IA de la petite version rapide ; « modeles », le dossier où elle est rangée (vide : celui de Malo-IA).
     "ollama": {"suspendre": False, "programme": "", "modele": "qwen3-vl:4b-instruct", "modeles": ""},

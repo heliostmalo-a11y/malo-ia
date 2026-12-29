@@ -12,6 +12,7 @@ import json
 import threading
 import urllib.request
 
+import psutil
 import webview
 
 import config
@@ -20,6 +21,8 @@ import reglages
 IDENTIFIANT = "MaloIA.Fenetre"
 WM_SETICON, IMAGE_ICON, LR_LOADFROMFILE = 0x80, 1, 0x10
 ATTENTE_INFINIE = 0xFFFFFFFF
+WINDOWS_S_ARRETE = 0x2000  # GetSystemMetrics(SM_SHUTTINGDOWN)
+OUI_NON, QUESTION, NON_PAR_DEFAUT, DEVANT, OUI = 0x4, 0x20, 0x100, 0x10000, 6  # MessageBoxW
 ADRESSE = "http://127.0.0.1:%d" % config.C["port_page"]
 
 K = ctypes.WinDLL("kernel32")
@@ -47,6 +50,37 @@ def ia_prete():
         return False
 
 
+def ia_occupee():
+    try:
+        with urllib.request.urlopen(ADRESSE + "/metrics", timeout=1) as r:
+            return (json.load(r).get("live") or {}).get("state") in ("reading", "generating")
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def agent_ouvert():
+    chemin = str(config.APP / "agent" / "malo.py").lower()
+    return any(chemin in " ".join(p.info["cmdline"] or []).lower() for p in psutil.process_iter(["cmdline"]))
+
+
+def texte_confirmation(agent, occupee):
+    lignes = ["Voulez-vous quitter %s ?" % config.NOM]
+    if agent:
+        lignes.append("L'agent « Coder » est ouvert : il ne pourra plus travailler. Les fichiers déjà écrits restent.")
+    elif occupee:
+        lignes.append("L'IA est en train d'écrire : sa réponse sera coupée.")
+    return "\n\n".join(lignes)
+
+
+def confirmer(proprietaire):
+    u = ctypes.windll.user32
+    if u.GetSystemMetrics(WINDOWS_S_ARRETE):  # une question empêcherait le PC de s'éteindre
+        return True
+    u.MessageBoxW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_wchar_p, ctypes.c_uint]
+    texte = texte_confirmation(agent_ouvert(), ia_occupee())
+    return u.MessageBoxW(proprietaire, texte, config.NOM, OUI_NON | QUESTION | NON_PAR_DEFAUT | DEVANT) == OUI
+
+
 class Gardien:
     """Décide si la croix ferme ou cache la fenêtre, et tient l'icône près de l'horloge."""
 
@@ -61,6 +95,8 @@ class Gardien:
         """Appelé par la croix. Faux : la fermeture est annulée."""
         minutes = 0 if self.pour_de_bon else reglages.lire()["garder_prete"]
         if not minutes or not ia_prete():
+            if not self.pour_de_bon and not confirmer(self.fenetre.native.Handle.ToInt64()):
+                return False
             self.retirer_icone()
             return True
         self.cacher(minutes)

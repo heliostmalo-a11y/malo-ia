@@ -29,7 +29,8 @@ INSTALLER_CLAUDE = "irm https://claude.ai/install.ps1 | iex"
 OUTILS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep"
 ATTENTE_OUVERTURE = 240
 BOUCLE = "--boucle"  # l'agent continue jusqu'au bout de sa liste d'étapes
-AUTO = "--auto"  # fichiers du projet et programmes Python ou JavaScript lancés sans demander
+AUTO = "--auto"  # fichiers du projet et programmes Python lancés sans demander, sans pouvoir écrire hors du dossier
+LIMITE = config.APP / "agent" / "limite"  # sitecustomize.py, chargé par chaque Python que l'agent lance
 FENETRE = "--fenetre"  # ajouté par le bouton « Coder » : la fenêtre n'appartient qu'à l'agent
 # Imposé à chaque lancement : Claude Code propose de rendre le mode automatique permanent, or une IA locale juge mal les risques.
 MODE = "manual"
@@ -107,6 +108,13 @@ def environnement(contexte, dossier=DOSSIER):
     return e
 
 
+def limiter(e, dossier):
+    """Les programmes Python de l'agent n'écrivent que dans ce dossier et dans le dossier temporaire."""
+    e["MALO_DOSSIER"] = str(dossier)
+    e["PYTHONPATH"] = os.pathsep.join(x for x in (str(LIMITE), e.get("PYTHONPATH")) if x)
+    return e
+
+
 def modele_charge():
     try:
         with urllib.request.urlopen(ADRESSE + "/v1/models", timeout=5) as r:
@@ -121,11 +129,11 @@ def _regles(*commandes):
 
 def reglages_lancement(en_boucle, auto):
     """Réglages ajoutés pour ce lancement seulement. « ask » passe avant « allow » : suppressions et installations demandent toujours l'accord."""
-    r = {"permissions": {"ask": _regles("rm *", "rmdir *", "mv *", "sed *", "Remove-Item *", "Clear-Content *", "Move-Item *", "pip *", "* pip *")}}
+    r = {"permissions": {"ask": _regles("rm *", "rmdir *", "mv *", "sed *", "Remove-Item *", "Clear-Content *", "Move-Item *", "pip *", "* pip *", "* -m venv *", "* -m ensurepip*", "py* -I*", "py* -E*", "py* -S*")}}
     if auto:
-        r["permissions"]["allow"] = _regles("python *", "py *", "pytest *", "node *")
+        r["permissions"]["allow"] = _regles("python *", "py *", "pytest *")
     if en_boucle:
-        crochet = {"type": "command", "command": sys.executable, "args": ["-X", "utf8", str(pathlib.Path(boucle.__file__).resolve()), str(DOSSIER / "boucle")], "timeout": 60}
+        crochet = {"type": "command", "command": sys.executable, "args": ["-E", "-X", "utf8", str(pathlib.Path(boucle.__file__).resolve()), str(DOSSIER / "boucle")], "timeout": 60}
         r["hooks"] = {e: [{"hooks": [crochet]}] for e in ("UserPromptSubmit", "Stop")}
     return r
 
@@ -204,7 +212,10 @@ def main():
         print("Malo-IA ne répond pas. Ouvrez-la avec son icône, puis recommencez.")
         return 4
     preparer()
-    return subprocess.run(commande(trouver_claude(), options, modele_charge(), en_boucle, auto), env=environnement(contexte_actuel())).returncode
+    env = environnement(contexte_actuel())
+    if auto:
+        limiter(env, ici)
+    return subprocess.run(commande(trouver_claude(), options, modele_charge(), en_boucle, auto), env=env).returncode
 
 
 if __name__ == "__main__":

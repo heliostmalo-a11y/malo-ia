@@ -51,7 +51,7 @@ def _retenir(dossier):
 
 def etat():
     refus = malo.empechement()
-    return {"dossier": str(dossier_propose()), "recents": recents(), "refus": refus[1] if refus else ""}
+    return {"dossier": str(dossier_propose()), "recents": recents(), "refus": refus[1] if refus else "", "accepter": config.C["coder"]["accepter"]}
 
 
 def _nom(texte):

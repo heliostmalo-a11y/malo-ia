@@ -15,6 +15,9 @@
  "navigateur": {
   "propose": false
  },
+ "coder": {
+  "accepter": false
+ },
  "ollama": {
   "suspendre": false,
   "programme": "",

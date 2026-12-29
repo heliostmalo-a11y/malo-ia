@@ -178,3 +178,11 @@ def test_version_affichee_partout():
     t = passerelle.habiller(page.encode()).decode()
     assert t.count(passerelle.config.VERSION) == 2 and "ia-version" in t
     assert ("Version " + passerelle.config.VERSION).encode() in passerelle.attente()
+
+
+def test_accelerateur_rallume_apres_un_arret():
+    """Le moteur garde un ancien « Désactivé » : « Automatique » doit le dire."""
+    auto, coupe = (reglages.arguments(dict(reglages.DEFAUT, famille="qwen", brouillon=b), 1) for b in ("auto", "off"))
+    assert auto[auto.index("--mtp") + 1] == "on" and "--drafting" not in auto
+    assert coupe[coupe.index("--drafting") + 1] == "off" and "--mtp" not in coupe
+    assert "--mtp" not in reglages.arguments(dict(reglages.DEFAUT, famille="mistral"), 1)

@@ -187,6 +187,8 @@ def arguments(r, port):
     ]
     if r["brouillon"] != "auto":
         a += ["--drafting", r["brouillon"]]
+    elif r["famille"] in FLASH:
+        a += ["--mtp", "on"]  # sans ce mot, le moteur garde un ancien « Désactivé » ; il choisit ensuite lui-même l'accélérateur
     if r["reserve_vram"]:
         a += ["--vram-reserve-mib", str(r["reserve_vram"])]
     if r["famille"] in FLASH and r["experts"] == "ram":
