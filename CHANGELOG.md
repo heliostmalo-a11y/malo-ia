@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.10 - 2026-12-29 (version d'essai)
+
+- « Accepter tout seul » : l'agent n'utilise plus PowerShell dans ce mode, seulement Bash. Seules les commandes Bash pouvaient être acceptées sans question. Sans Git Bash sur le PC, il garde PowerShell et peut encore demander.
+
 ## 0.7.9 - 2026-12-29 (version d'essai)
 
 - « Accepter tout seul » : un programme Python collé sous la forme `python <<'PY'` (sans tiret) est accepté lui aussi. Une page web envoyée directement à Python pour être exécutée ne l'est plus.

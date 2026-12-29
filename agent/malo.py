@@ -28,6 +28,7 @@ ICONES = (
 )
 INSTALLER_CLAUDE = "irm https://claude.ai/install.ps1 | iex"
 OUTILS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep"
+OUTILS_AUTO = "Bash,Read,Edit,Write,Glob,Grep"  # accord.py ne sait vérifier que Bash : PowerShell poserait des questions
 ATTENTE_OUVERTURE = 240
 BOUCLE = "--boucle"  # l'agent continue jusqu'au bout de sa liste d'étapes
 AUTO = "--auto"  # fichiers du projet et programmes Python lancés sans demander, sans pouvoir écrire hors du dossier
@@ -41,7 +42,7 @@ LIGNE = {
 }
 CONSIGNES_AUTO = (
     " Mode sans accord : pour ne pas faire attendre l'utilisateur, reste dans le dossier du projet, y compris pour chercher des fichiers. "
-    "Utilise l'outil Bash avec des commandes simples, sans variable, sans « for » ni « $( ) ». Pour écrire un fichier : l'outil Write, ou Python. "
+    "Toutes les commandes passent par l'outil Bash : PowerShell n'est pas disponible dans ce mode, même si une autre consigne en parle. Écris des commandes simples, sans variable, sans « for » ni « $( ) ». Pour écrire un fichier : l'outil Write, ou Python. "
     "Lance Python sans les options -I, -E ni -S."
 )
 LIMITE = config.APP / "agent" / "limite"  # sitecustomize.py, chargé par chaque Python que l'agent lance
@@ -170,6 +171,14 @@ def reglages_lancement(en_boucle, auto):
     return r
 
 
+def bash_present():
+    """Git Bash est-il installé ? Sans lui, Claude Code n'a que PowerShell."""
+    impose, git = os.environ.get("CLAUDE_CODE_GIT_BASH_PATH"), shutil.which("git")
+    dossiers = list(pathlib.Path(git).resolve().parents)[:4] if git else []
+    dossiers += [pathlib.Path(os.environ[v]) / "Git" for v in ("ProgramFiles", "ProgramFiles(x86)") if os.environ.get(v)]
+    return bool(impose and os.path.isfile(impose)) or any((d / "bin" / "bash.exe").is_file() for d in dossiers)
+
+
 def commande(claude, options, modele="inconnu", en_boucle=False, auto=False):
     # Sans cette phrase, le modèle répète le texte de Claude Code et se présente comme Claude.
     identite = (
@@ -184,7 +193,7 @@ def commande(claude, options, modele="inconnu", en_boucle=False, auto=False):
         identite += boucle.CONSIGNES
     if auto:
         identite += CONSIGNES_AUTO
-    return [claude, "--tools", OUTILS, "--strict-mcp-config", "--no-chrome", "--permission-mode", mode, *plus, "--append-system-prompt", identite, *options]
+    return [claude, "--tools", OUTILS_AUTO if auto and bash_present() else OUTILS, "--strict-mcp-config", "--no-chrome", "--permission-mode", mode, *plus, "--append-system-prompt", identite, *options]
 
 
 def contexte_actuel():

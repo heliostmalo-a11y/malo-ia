@@ -112,3 +112,27 @@ def test_branche_seulement_avec_l_acceptation():
     assert set(malo.reglages_lancement(False, True)["hooks"]) == {"PreToolUse"}
     assert set(malo.reglages_lancement(True, True)["hooks"]) == {"PreToolUse", "UserPromptSubmit", "Stop"}
     assert set(malo.reglages_lancement(True, False)["hooks"]) == {"UserPromptSubmit", "Stop"}
+
+
+def test_powershell_retire_seulement_si_bash_existe(monkeypatch, tmp_path):
+    def outils(auto):
+        c = malo.commande("claude", [], auto=auto)
+        return c[c.index("--tools") + 1].split(",")
+
+    monkeypatch.setattr(malo, "bash_present", lambda: True)
+    assert "PowerShell" not in outils(True) and "Bash" in outils(True) and "PowerShell" in outils(False)
+    monkeypatch.setattr(malo, "bash_present", lambda: False)
+    assert "PowerShell" in outils(True)
+
+
+def test_bash_present(monkeypatch, tmp_path):
+    for v in ("CLAUDE_CODE_GIT_BASH_PATH", "ProgramFiles(x86)"):
+        monkeypatch.delenv(v, raising=False)
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "vide"))
+    monkeypatch.setattr(malo.shutil, "which", lambda n: None)
+    assert not malo.bash_present()
+    for d in ("bin", "cmd"):
+        (tmp_path / "Git" / d).mkdir(parents=True)
+    (tmp_path / "Git" / "bin" / "bash.exe").touch()
+    monkeypatch.setattr(malo.shutil, "which", lambda n: str(tmp_path / "Git" / "cmd" / "git.exe"))
+    assert malo.bash_present()
