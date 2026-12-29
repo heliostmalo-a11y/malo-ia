@@ -163,7 +163,7 @@ def reglages_lancement(en_boucle, auto):
     r.update(LIGNE)
     if auto:
         r["permissions"]["allow"] = _regles("python *", "py *", "pytest *")
-        r["hooks"] = {"PreToolUse": [{"matcher": "Bash", "hooks": [_crochet(accord)]}]}
+        r["hooks"] = {"PreToolUse": [{"matcher": "Bash|Read|Grep|Glob", "hooks": [_crochet(accord)]}]}
     if en_boucle:
         crochet = _crochet(boucle, str(DOSSIER / "boucle"))
         r.setdefault("hooks", {}).update({e: [{"hooks": [crochet]}] for e in ("UserPromptSubmit", "Stop")})

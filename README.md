@@ -6,7 +6,7 @@ Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur
 
 **Basé sur [Strata](https://github.com/Niko1221/Strata)**, le moteur de Niko1221 et de ses contributeurs (licence MIT).
 
-**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.7.7/Malo-IA-Installation.exe)** (Windows 11, 43 Mo, version d'essai). L'IA se télécharge ensuite : 5 à 76 Go selon le PC.
+**[Télécharger l'installateur](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.7.8/Malo-IA-Installation.exe)** (Windows 11, 43 Mo, version d'essai). L'IA se télécharge ensuite : 5 à 76 Go selon le PC.
 
 ![Fenêtre de Malo-IA : une question en français et la réponse de l'IA](docs/capture.png)
 
@@ -86,7 +86,7 @@ D'autres logiciels savent aussi partager une IA entre la carte et la mémoire. I
 
 Il faut Windows 11, une carte NVIDIA avec un pilote 576.02 ou plus récent et, sur un SSD, environ 135 Go libres pour la grande IA, 25 Go pour la petite, ou 15 Go pour la petite rapide ou la petite savante.
 
-1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.7.7/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
+1. Télécharger [`Malo-IA-Installation.exe`](https://github.com/heliostmalo-a11y/malo-ia/releases/download/v0.7.8/Malo-IA-Installation.exe), le lancer et choisir le disque. Python et le terminal Strata sont inclus.
 2. À la première ouverture, Malo-IA contrôle le PC, propose l'IA qui convient, puis la télécharge avec son moteur. Le téléchargement reprend après une coupure. Si quelque chose bloque, la fenêtre dit ce qui ne va pas, pourquoi et quoi faire.
 
 L'installateur n'est pas signé : Windows peut afficher « éditeur inconnu ». L'IA garde sa propre licence, à accepter avant le téléchargement.
@@ -112,7 +112,7 @@ malo
 
 - **Continuer jusqu'à ce que ce soit fini** : case à cocher dans « Coder », ou `malo --boucle`. L'agent écrit ses étapes dans `A_FAIRE.md` et il est relancé tant qu'il en reste, avec une vérification à la fin. Il s'arrête s'il a une question, s'il ne progresse plus ou après 30 relances ; Échap l'arrête à tout moment. Il écrit alors les fichiers du projet sans demander, mais attend l'accord pour les commandes et les suppressions.
 - **Accepter tout seul** : case à cocher dans « Coder », ou `malo --auto`. L'agent écrit les fichiers du projet et lance ses programmes Python sans demander, dans le dossier du projet seulement : un programme qui veut écrire, déplacer ou effacer ailleurs est bloqué (sauf dans le dossier temporaire de Windows). Il peut encore lire ailleurs. Les suppressions, les installations et les autres commandes attendent toujours l'accord. C'est une protection contre les erreurs, pas contre un programme conçu pour la contourner : gardez une copie de vos projets.
-- Avec cette case, il lit et cherche aussi dans le dossier du projet, et lit des pages web, sans attendre. Une commande qu'il ne comprend pas en entier demande l'accord.
+- Avec cette case, il lit et cherche aussi dans le dossier du projet, et lit des pages web, sans attendre. Une commande qui sort du dossier ou qui est trop compliquée lui est renvoyée pour qu'il la corrige ; s'il insiste, l'accord est demandé.
 - La vitesse en tokens par seconde s'affiche en bas de sa fenêtre.
 - **Reprendre un projet** : dans « Coder », un clic sur un projet récent reprend la conversation avec l'agent, avec un choix s'il y en a plusieurs (`malo --continue` dans PowerShell pour la dernière).
 - Malo-IA s'ouvre toute seule si elle est fermée.
@@ -149,7 +149,7 @@ Avec le Python 3.13 de python.org, les modules de `requirements.txt` et Inno Set
 
 ```powershell
 pip download --no-deps --only-binary=:all: --dest D:\roues ddgs==9.16.1 primp==2.0.3
-python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --roues D:\roues --version 0.7.7
+python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --roues D:\roues --version 0.7.8
 ```
 
 ### Dossiers

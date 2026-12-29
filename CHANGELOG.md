@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.8 - 2026-12-29 (version d'essai)
+
+- « Accepter tout seul » : quand une commande peut être corrigée (sortie du dossier du projet, Python lancé sans la limite, écriture trop compliquée), l'agent reçoit un conseil et la corrige lui-même, au lieu de vous poser la question. Les recherches sur des sites publics passent aussi. Suppressions et installations demandent toujours votre accord.
+
 ## 0.7.7 - 2026-12-29 (version d'essai)
 
 - « Accepter tout seul » : beaucoup moins de demandes. L'agent lit et cherche dans le dossier du projet, lit une page web et lance ses programmes Python sans attendre, même quand il enchaîne plusieurs commandes. Suppressions, installations et sorties du dossier demandent toujours votre accord.
