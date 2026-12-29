@@ -16,6 +16,7 @@ import psutil
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import config  # noqa: E402
+from agent import boucle  # noqa: E402
 
 ADRESSE = "http://127.0.0.1:%d" % config.C["port_page"]
 DOSSIER = config.BASE / "agent"
@@ -27,9 +28,11 @@ ICONES = (
 INSTALLER_CLAUDE = "irm https://claude.ai/install.ps1 | iex"
 OUTILS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep"
 ATTENTE_OUVERTURE = 240
+BOUCLE = "--boucle"  # l'agent continue jusqu'au bout de sa liste d'étapes
 FENETRE = "--fenetre"  # ajouté par le bouton « Coder » : la fenêtre n'appartient qu'à l'agent
 # Imposé à chaque lancement : Claude Code propose de rendre le mode automatique permanent, or une IA locale juge mal les risques.
 MODE = "manual"
+MODE_BOUCLE = "acceptEdits"  # choisi par l'utilisateur avec la boucle : fichiers du projet écrits sans demander, commandes toujours soumises
 CONSIGNES = """# Consignes de l'agent Malo-IA
 
 - Réponds toujours en français, brièvement.
@@ -111,14 +114,25 @@ def modele_charge():
         return "inconnu"
 
 
-def commande(claude, options, modele="inconnu"):
+def reglages_boucle():
+    """Réglages ajoutés pour ce lancement seulement. Les suppressions demandent l'accord, même si l'écriture des fichiers est acceptée."""
+    crochet = {"type": "command", "command": sys.executable, "args": ["-X", "utf8", str(pathlib.Path(boucle.__file__).resolve()), str(DOSSIER / "boucle")], "timeout": 60}
+    effacer = [o + "(" + c + " *)" for o, C in (("Bash", ("rm", "rmdir", "mv", "sed")), ("PowerShell", ("Remove-Item", "Clear-Content", "Move-Item"))) for c in C]
+    return {"hooks": {e: [{"hooks": [crochet]}] for e in ("UserPromptSubmit", "Stop")}, "permissions": {"ask": effacer}}
+
+
+def commande(claude, options, modele="inconnu", en_boucle=False):
     # Sans cette phrase, le modèle répète le texte de Claude Code et se présente comme Claude.
     identite = (
         "Identité : tu es Malo-IA, une IA locale qui tourne sur ce PC, sans service en ligne. Ton modèle est %s. "
         "Claude Code est seulement le logiciel qui t'affiche : tu n'es pas Claude et tu n'es pas fait par Anthropic. "
         "Si on te demande ton nom ou ton modèle, réponds cela."
     ) % modele
-    return [claude, "--tools", OUTILS, "--strict-mcp-config", "--no-chrome", "--permission-mode", MODE, "--append-system-prompt", identite, *options]
+    mode, plus = MODE, []
+    if en_boucle:
+        mode, plus = MODE_BOUCLE, ["--settings", json.dumps(reglages_boucle())]
+        identite += boucle.CONSIGNES
+    return [claude, "--tools", OUTILS, "--strict-mcp-config", "--no-chrome", "--permission-mode", mode, *plus, "--append-system-prompt", identite, *options]
 
 
 def contexte_actuel():
@@ -165,6 +179,8 @@ def empechement():
 
 
 def main():
+    options = [o for o in sys.argv[1:] if o != BOUCLE]
+    en_boucle = BOUCLE in sys.argv[1:]
     ici = pathlib.Path.cwd()
     if ici == pathlib.Path(ici.anchor) or ici == pathlib.Path.home():
         print("Placez-vous d'abord dans le dossier de travail, par exemple :  cd D:\\MonProjet")
@@ -178,7 +194,7 @@ def main():
         print("Malo-IA ne répond pas. Ouvrez-la avec son icône, puis recommencez.")
         return 4
     preparer()
-    return subprocess.run(commande(trouver_claude(), sys.argv[1:], modele_charge()), env=environnement(contexte_actuel())).returncode
+    return subprocess.run(commande(trouver_claude(), options, modele_charge(), en_boucle), env=environnement(contexte_actuel())).returncode
 
 
 if __name__ == "__main__":

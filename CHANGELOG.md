@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.2 - 2026-12-29 (version d'essai)
+
+- « Coder » : case « Continuer jusqu'à ce que ce soit fini ». L'agent écrit ses étapes dans `A_FAIRE.md` et il est relancé tant qu'il en reste, avec une vérification à la fin. Il s'arrête s'il a une question, s'il ne progresse plus ou après 30 relances. Avec cette case, il écrit les fichiers du projet sans demander ; les commandes et les suppressions attendent toujours votre accord. Dans PowerShell : `malo --boucle`.
+
 ## 0.7.1 - 2026-12-29 (version d'essai)
 
 - Bouton « Coder » sous la question : donner un nom au projet ou choisir un dossier, et l'agent s'ouvre dedans, dans une fenêtre à part. Les derniers projets sont proposés. L'agent demande toujours votre accord avant de modifier un fichier ou de lancer une commande. Claude Code reste à installer à part ; s'il manque, la page explique comment faire.

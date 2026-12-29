@@ -85,16 +85,16 @@ def _dossier(texte, nom):
     return p
 
 
-def lancer(dossier):
+def lancer(dossier, boucle=False):
     python = pathlib.Path(sys.executable).with_name("python.exe")
     subprocess.Popen(
-        [str(python), "-X", "utf8", str(config.APP / "agent" / "malo.py"), malo.FENETRE],
+        [str(python), "-X", "utf8", str(config.APP / "agent" / "malo.py"), malo.FENETRE, *([malo.BOUCLE] if boucle else [])],
         cwd=dossier,
         creationflags=subprocess.CREATE_NEW_CONSOLE,
     )
 
 
-def ouvrir(dossier, nom=""):
+def ouvrir(dossier, nom="", boucle=False):
     """Crée le dossier si un nom est donné, puis y ouvre l'agent. Renvoie son adresse."""
     p = _dossier(dossier, _nom(nom))
     refus = malo.empechement()
@@ -103,7 +103,7 @@ def ouvrir(dossier, nom=""):
     with _verrou:
         try:
             p.mkdir(parents=True, exist_ok=True)
-            lancer(p)
+            lancer(p, boucle)
         except OSError as e:
             raise Erreur("Impossible d'ouvrir ce dossier : %s" % (e.strerror or e)) from None
         _retenir(str(p))
