@@ -115,7 +115,7 @@ def _python(mots, colle):
             return not colle
         elif not PYTHON_SIMPLES.fullmatch(o):
             return False
-    return not colle and bool(mots)
+    return colle or "-V" in mots  # sans programme collé, Python lancerait ce qu'il reçoit : une page web, par exemple
 
 
 def _page_web(mots, ici, projet):
