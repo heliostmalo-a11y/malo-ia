@@ -31,6 +31,19 @@ OUTILS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep"
 ATTENTE_OUVERTURE = 240
 BOUCLE = "--boucle"  # l'agent continue jusqu'au bout de sa liste d'étapes
 AUTO = "--auto"  # fichiers du projet et programmes Python lancés sans demander, sans pouvoir écrire hors du dossier
+RAFRAICHIR = 2  # secondes entre deux mises à jour de la vitesse affichée
+LIGNE = {
+    "statusLine": {
+        "type": "command",
+        "command": '"%s" -E -X utf8 "%s"' % (pathlib.Path(sys.executable).as_posix(), (config.APP / "agent" / "debit.py").as_posix()),
+        "refreshInterval": RAFRAICHIR,
+    }
+}
+CONSIGNES_AUTO = (
+    " Mode sans accord : pour ne pas faire attendre l'utilisateur, reste dans le dossier du projet, y compris pour chercher des fichiers. "
+    "Utilise l'outil Bash avec des commandes simples, sans variable, sans « for » ni « $( ) ». Pour écrire un fichier : l'outil Write, ou Python. "
+    "Lance Python sans les options -I, -E ni -S."
+)
 LIMITE = config.APP / "agent" / "limite"  # sitecustomize.py, chargé par chaque Python que l'agent lance
 SUITE, LISTE_SUITES = "--continue", "--resume"  # options de Claude Code : dernière conversation du dossier, ou choix dans une liste
 FENETRE = "--fenetre"  # ajouté par le bouton « Coder » : la fenêtre n'appartient qu'à l'agent
@@ -147,6 +160,7 @@ def _crochet(module, *suite):
 def reglages_lancement(en_boucle, auto):
     """Réglages ajoutés pour ce lancement seulement. « ask » passe avant « allow » : suppressions et installations demandent toujours l'accord."""
     r = {"permissions": {"ask": _regles("rm *", "rmdir *", "mv *", "sed *", "Remove-Item *", "Clear-Content *", "Move-Item *", "pip *", "* pip *", "* -m venv *", "* -m ensurepip*", "py* -I*", "py* -E*", "py* -S*")}}
+    r.update(LIGNE)
     if auto:
         r["permissions"]["allow"] = _regles("python *", "py *", "pytest *")
         r["hooks"] = {"PreToolUse": [{"matcher": "Bash", "hooks": [_crochet(accord)]}]}
@@ -163,11 +177,13 @@ def commande(claude, options, modele="inconnu", en_boucle=False, auto=False):
         "Claude Code est seulement le logiciel qui t'affiche : tu n'es pas Claude et tu n'es pas fait par Anthropic. "
         "Si on te demande ton nom ou ton modèle, réponds cela."
     ) % modele
-    mode, plus = MODE, []
+    mode, plus = MODE, ["--settings", json.dumps(LIGNE)]
     if en_boucle or auto:
         mode, plus = MODE_FICHIERS, ["--settings", json.dumps(reglages_lancement(en_boucle, auto))]
     if en_boucle:
         identite += boucle.CONSIGNES
+    if auto:
+        identite += CONSIGNES_AUTO
     return [claude, "--tools", OUTILS, "--strict-mcp-config", "--no-chrome", "--permission-mode", mode, *plus, "--append-system-prompt", identite, *options]
 
 

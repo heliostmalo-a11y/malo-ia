@@ -112,6 +112,8 @@ malo
 
 - **Continuer jusqu'à ce que ce soit fini** : case à cocher dans « Coder », ou `malo --boucle`. L'agent écrit ses étapes dans `A_FAIRE.md` et il est relancé tant qu'il en reste, avec une vérification à la fin. Il s'arrête s'il a une question, s'il ne progresse plus ou après 30 relances ; Échap l'arrête à tout moment. Il écrit alors les fichiers du projet sans demander, mais attend l'accord pour les commandes et les suppressions.
 - **Accepter tout seul** : case à cocher dans « Coder », ou `malo --auto`. L'agent écrit les fichiers du projet et lance ses programmes Python sans demander, dans le dossier du projet seulement : un programme qui veut écrire, déplacer ou effacer ailleurs est bloqué (sauf dans le dossier temporaire de Windows). Il peut encore lire ailleurs. Les suppressions, les installations et les autres commandes attendent toujours l'accord. C'est une protection contre les erreurs, pas contre un programme conçu pour la contourner : gardez une copie de vos projets.
+- Avec cette case, il lit et cherche aussi dans le dossier du projet, et lit des pages web, sans attendre. Une commande qu'il ne comprend pas en entier demande l'accord.
+- La vitesse en tokens par seconde s'affiche en bas de sa fenêtre.
 - **Reprendre un projet** : dans « Coder », un clic sur un projet récent reprend la conversation avec l'agent, avec un choix s'il y en a plusieurs (`malo --continue` dans PowerShell pour la dernière).
 - Malo-IA s'ouvre toute seule si elle est fermée.
 - L'agent lit les fichiers du dossier sans demander. Il demande l'accord avant de les modifier ou de lancer une commande : lire ce qu'il propose avant d'accepter.

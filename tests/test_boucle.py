@@ -102,7 +102,7 @@ def test_programme_appele_comme_par_claude_code(tmp_path):
 
 def test_boucle_seulement_sur_demande_et_suppressions_soumises():
     sans, avec = malo.commande("claude", ["-p", "x"]), malo.commande("claude", ["-p", "x"], en_boucle=True)
-    assert "--settings" not in sans and sans[sans.index("--permission-mode") + 1] == "manual"
+    assert "permissions" not in json.loads(sans[sans.index("--settings") + 1]) and sans[sans.index("--permission-mode") + 1] == "manual"
     assert avec[avec.index("--permission-mode") + 1] == "acceptEdits" and avec[-2:] == ["-p", "x"]
     r = json.loads(avec[avec.index("--settings") + 1])
     assert {"Bash(rm *)", "PowerShell(Remove-Item *)"} <= set(r["permissions"]["ask"]) and "allow" not in r["permissions"]

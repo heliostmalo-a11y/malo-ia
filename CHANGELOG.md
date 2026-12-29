@@ -2,7 +2,8 @@
 
 ## 0.7.7 - 2026-12-29 (version d'essai)
 
-- « Accepter tout seul » : un programme Python collé directement dans la commande ne demande plus votre accord. Il reste limité au dossier du projet.
+- « Accepter tout seul » : beaucoup moins de demandes. L'agent lit et cherche dans le dossier du projet, lit une page web et lance ses programmes Python sans attendre, même quand il enchaîne plusieurs commandes. Suppressions, installations et sorties du dossier demandent toujours votre accord.
+- Fenêtre de l'agent : la vitesse en tokens par seconde et la place prise par la conversation s'affichent en bas.
 
 ## 0.7.6 - 2026-12-29 (version d'essai)
 
