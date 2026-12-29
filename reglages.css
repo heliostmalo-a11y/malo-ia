@@ -83,3 +83,9 @@
 .malo-coder__ligne{display:flex;gap:8px}.malo-coder__recents{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .malo-coder__ligne button,.malo-coder__recents button{flex:none;max-width:100%;min-height:34px;padding:0 14px;overflow:hidden;text-overflow:ellipsis;border:1px solid #cfd4da;border-radius:8px;background:#f4f6f8;color:#17212b;font:inherit;cursor:pointer}
 .malo-coder__carte ul{margin:0;padding-left:20px;line-height:1.5}.malo-coder__chemin{font-family:Consolas,monospace;font-size:13px;overflow-wrap:anywhere}.malo-coder__carte .malo-accord__pied{margin-top:0}.malo-coder [hidden]{display:none}
+
+/* Conversation presque pleine (resume.js) */
+.malo-plein{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin:0 0 8px;padding:9px 14px;border:1px solid var(--st-line);border-left:4px solid #d97706;border-radius:10px;background:var(--st-surface);font-size:14px;line-height:1.45}
+.malo-plein[hidden],.malo-plein [hidden]{display:none}.malo-plein span{flex:1 1 260px}
+.malo-plein button{min-height:34px;padding:0 14px;border:1px solid #cfd4da;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}.malo-plein .malo-plein__oui{border-color:#0a7d5c;background:#0a7d5c;color:#fff}
+.malo-resume{margin:14px 0 4px;padding:9px 14px;border:1px dashed var(--st-line);border-radius:10px;font-size:13.5px;color:var(--st-ink-muted)}.malo-resume summary{cursor:pointer}.malo-resume p{margin:8px 0 2px;color:var(--st-ink);white-space:pre-wrap;overflow-wrap:anywhere}

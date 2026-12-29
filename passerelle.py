@@ -7,6 +7,7 @@ import config
 import depart
 import outils
 import reglages as R
+import resume
 import voix
 
 C = config.C
@@ -20,6 +21,7 @@ NOM_HTML = html.escape(config.NOM)
 OBS = "_Obsidian"
 journal = lambda *a: None
 INTERNET = bool(C["internet"]["propose"])
+MAX_CONVERSATION = 8_000_000  # octets : bien plus que la plus longue mémoire de conversation
 MARQUE_DOSSIER = "Principaux extraits fournis à l'IA : "
 questions_dossier = set()  # empreintes des questions posées sur un dossier, pour ne jamais y mêler Internet
 VIDES = set(
@@ -167,6 +169,13 @@ def ouvrir_outils(corps):
     return outils.ouvrir(any(outils.recherche_web.RAPPEL in texte_de(m) for m in corps.get("messages") or []))
 
 
+def demande_resume(j):
+    """Le résumé garde les mentions de la conversation : elles tiennent Internet et les actions fermés quand il le faut."""
+    messages = [(m["role"], texte_de(m)) for m in j["messages"]]
+    mentions = ([MARQUE_DOSSIER + "début de cette conversation"] if conversation_dossier(j) else []) + ([outils.recherche_web.RAPPEL] if any(outils.recherche_web.RAPPEL in t for _, t in messages) else [])
+    return {"demande": resume.preparer(messages, int(j["contexte"])), "mentions": "\n\n".join(mentions)}
+
+
 def enrichir(corps, nom):
     ms = corps.get("messages") or []
     u = [m for m in ms if m.get("role") == "user"]
@@ -284,7 +293,7 @@ def habiller(b):
     if not n:
         journal("page du moteur inattendue : nom non remplace")
     b = re.sub(rb'(<div class="about-head">.*?</label>\s*</div>)', lambda m: m[1] + APROPOS, b, count=1, flags=re.S)
-    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script><script src="coder.js" defer></script>' + (b'<script src="outils.js" defer></script>' if outils.propose() else b"") + (b'<script src="voix.js" defer></script>' if voix.installe() else b"") + b"</head>", 1)
+    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script><script src="coder.js" defer></script><script src="resume.js" defer></script>' + (b'<script src="outils.js" defer></script>' if outils.propose() else b"") + (b'<script src="voix.js" defer></script>' if voix.installe() else b"") + b"</head>", 1)
     i = b.find(b"</nav>", b.find(b"st-tabs"))
     j = b.find(b"</main>")
     if i < 0 or j < 0:
@@ -347,7 +356,7 @@ class H(BaseHTTPRequestHandler):
                 )
             if s.command == "GET" and ch == "/logo.svg":
                 return s.envoyer(200, (config.APP / "logo.svg").read_bytes(), "image/svg+xml")
-            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css", "/outils.js", "/voix.js", "/coder.js"):
+            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css", "/outils.js", "/voix.js", "/coder.js", "/resume.js"):
                 return s.envoyer(
                     200, (config.APP / ch[1:]).read_bytes(), ("text/javascript" if ch.endswith("js") else "text/css") + "; charset=utf-8"
                 )
@@ -387,6 +396,14 @@ class H(BaseHTTPRequestHandler):
                 except coder.Erreur as e:
                     return s.envoyer(409, json.dumps({"erreur": str(e)}, ensure_ascii=False).encode())
                 return s.envoyer(200, json.dumps(j, ensure_ascii=False).encode())
+            if s.command == "POST" and ch == "/resume":
+                k = s.headers.get("Content-Length") or "0"
+                if not s.headers.get("Origin") or "json" not in (s.headers.get("Content-Type") or "") or not k.isdecimal() or int(k) > MAX_CONVERSATION:
+                    return s.envoyer(403, b'{"erreur":"refuse"}')
+                try:
+                    return s.envoyer(200, json.dumps(demande_resume(json.loads(s.rfile.read(int(k)))), ensure_ascii=False).encode())
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    return s.envoyer(400, '{"erreur":"Demande illisible."}'.encode())
             if s.command == "POST" and ch == "/voix":
                 k = s.headers.get("Content-Length") or "0"
                 if not s.headers.get("Origin") or "json" not in (s.headers.get("Content-Type") or "") or not k.isdecimal() or int(k) > 20_000:

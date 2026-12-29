@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.4 - 2026-12-29 (version d'essai)
+
+- Longue conversation : elle est compressée toute seule quand la mémoire est remplie à 70 %. L'IA écrit un résumé, le garde à la place des anciens messages, et vous continuez au même endroit. Vos messages restent affichés, et le résumé se lit dans la conversation.
+- Un bandeau prévient dès 55 %, avec un bouton « Compresser maintenant ».
+- Une conversation déjà bloquée parce qu'elle était pleine repart à la question suivante.
+- Une conversation qui contient des documents privés le reste après la compression : Internet y demeure coupé.
+
 ## 0.7.3 - 2026-12-29 (version d'essai)
 
 - « Coder » : case « Accepter tout seul ». L'agent écrit les fichiers du projet et lance ses programmes Python ou JavaScript sans demander. Les suppressions, les installations et les autres commandes attendent toujours votre accord. Attention : un programme lancé ainsi a accès à tout le PC. Dans PowerShell : `malo --auto`.
