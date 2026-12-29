@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.5 - 2026-12-29 (version d'essai)
+
+- « Coder » : les cases « Continuer jusqu'à ce que ce soit fini » et « Accepter tout seul » sont maintenant en haut, au-dessus des projets récents. Avant, un clic sur un projet récent ouvrait l'agent avant qu'on les voie.
+
 ## 0.7.4 - 2026-12-29 (version d'essai)
 
 - Longue conversation : elle est compressée toute seule quand la mémoire est remplie à 70 %. L'IA écrit un résumé, le garde à la place des anciens messages, et vous continuez au même endroit. Vos messages restent affichés, et le résumé se lit dans la conversation.

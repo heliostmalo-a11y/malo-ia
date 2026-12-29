@@ -112,10 +112,11 @@
     carte.append(
       el("h2", "", "Coder un logiciel"),
       el("p", "", "Un agent crée et modifie les fichiers du dossier choisi, avec votre accord."),
+      boucle.parentElement, auto.parentElement, // avant les projets récents : un clic sur l'un d'eux lance l'agent aussitôt
       reprise,
       champ("Nom du nouveau projet", "Un dossier à ce nom est créé. Laissez vide pour ouvrir un dossier qui existe déjà.", nom),
       champ("Dossier", "Avec un nom : là où ranger le nouveau projet. Sans nom : le dossier à ouvrir.", ligne),
-      boucle.parentElement, auto.parentElement, erreur, pied,
+      erreur, pied,
     );
     carte.onsubmit = (x) => { x.preventDefault(); lancer({dossier: dossier.value, nom: nom.value}); };
     fond.append(carte);
