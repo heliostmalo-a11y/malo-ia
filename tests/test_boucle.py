@@ -112,7 +112,7 @@ def test_boucle_seulement_sur_demande_et_suppressions_soumises():
 def test_acceptation_limitee_et_seulement_sur_demande():
     c = malo.commande("claude", ["-p", "x"], auto=True)
     r = json.loads(c[c.index("--settings") + 1])
-    assert c[c.index("--permission-mode") + 1] == "acceptEdits" and "hooks" not in r and boucle.LISTE not in c[c.index("--append-system-prompt") + 1]
+    assert c[c.index("--permission-mode") + 1] == "acceptEdits" and set(r["hooks"]) == {"PreToolUse"} and boucle.LISTE not in c[c.index("--append-system-prompt") + 1]
     permis, soumis = r["permissions"]["allow"], r["permissions"]["ask"]
     assert {x.split("(")[1] for x in permis} == {"python *)", "py *)", "pytest *)"}  # jamais « tout accepter », et rien qui échappe à la limite du dossier
     assert {"Bash(rm *)", "PowerShell(Remove-Item *)", "Bash(* pip *)", "PowerShell(* pip *)"} <= set(soumis)

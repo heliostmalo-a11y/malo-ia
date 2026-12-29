@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.7 - 2026-12-29 (version d'essai)
+
+- « Accepter tout seul » : un programme Python collé directement dans la commande ne demande plus votre accord. Il reste limité au dossier du projet.
+
 ## 0.7.6 - 2026-12-29 (version d'essai)
 
 - La croix demande « Voulez-vous quitter Malo-IA ? » avant de fermer. La question prévient si l'agent « Coder » est ouvert ou si l'IA est en train d'écrire.

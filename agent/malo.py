@@ -17,7 +17,7 @@ import psutil
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import config  # noqa: E402
-from agent import boucle  # noqa: E402
+from agent import accord, boucle  # noqa: E402
 
 ADRESSE = "http://127.0.0.1:%d" % config.C["port_page"]
 DOSSIER = config.BASE / "agent"
@@ -139,14 +139,20 @@ def _regles(*commandes):
     return ["%s(%s)" % (outil, c) for outil in ("Bash", "PowerShell") for c in commandes]
 
 
+def _crochet(module, *suite):
+    # -E : ces programmes appartiennent à Malo-IA, la limite du dossier de travail ne les concerne pas.
+    return {"type": "command", "command": sys.executable, "args": ["-E", "-X", "utf8", str(pathlib.Path(module.__file__).resolve()), *suite], "timeout": 60}
+
+
 def reglages_lancement(en_boucle, auto):
     """Réglages ajoutés pour ce lancement seulement. « ask » passe avant « allow » : suppressions et installations demandent toujours l'accord."""
     r = {"permissions": {"ask": _regles("rm *", "rmdir *", "mv *", "sed *", "Remove-Item *", "Clear-Content *", "Move-Item *", "pip *", "* pip *", "* -m venv *", "* -m ensurepip*", "py* -I*", "py* -E*", "py* -S*")}}
     if auto:
         r["permissions"]["allow"] = _regles("python *", "py *", "pytest *")
+        r["hooks"] = {"PreToolUse": [{"matcher": "Bash", "hooks": [_crochet(accord)]}]}
     if en_boucle:
-        crochet = {"type": "command", "command": sys.executable, "args": ["-E", "-X", "utf8", str(pathlib.Path(boucle.__file__).resolve()), str(DOSSIER / "boucle")], "timeout": 60}
-        r["hooks"] = {e: [{"hooks": [crochet]}] for e in ("UserPromptSubmit", "Stop")}
+        crochet = _crochet(boucle, str(DOSSIER / "boucle"))
+        r.setdefault("hooks", {}).update({e: [{"hooks": [crochet]}] for e in ("UserPromptSubmit", "Stop")})
     return r
 
 
