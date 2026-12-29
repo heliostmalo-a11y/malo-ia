@@ -52,7 +52,7 @@
     function reussite(dossier) {
       const pied = el("div", "malo-accord__pied"), aide = el("ul");
       for (const t of [
-        "S'il demande si vous faites confiance au dossier, acceptez.",
+        "La première fois, il demande en anglais si vous faites confiance au dossier. Descendez avec la flèche ↓ sur « Yes, I trust this folder », puis Entrée. « No, exit » referme l'agent.",
         "Écrivez ce que vous voulez : le but du logiciel et ce qui doit s'afficher.",
         "Il demande votre accord avant d'écrire un fichier ou de lancer une commande. Maj+Tab : accepter les fichiers sans les valider un par un.",
         "Pour quitter : /exit. Laissez " + document.title + " ouverte pendant ce temps.",

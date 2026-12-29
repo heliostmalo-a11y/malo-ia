@@ -100,7 +100,7 @@ Il utilise [Claude Code](https://claude.com/claude-code), un logiciel d'Anthropi
 irm https://claude.ai/install.ps1 | iex
 ```
 
-Dans Malo-IA, cliquer ensuite sur **« Coder »** sous la question : donner un nom au nouveau projet, ou laisser le nom vide pour ouvrir un dossier existant. L'agent s'ouvre dans une fenêtre à part, limité à ce dossier.
+Dans Malo-IA, cliquer ensuite sur **« Coder »** sous la question : donner un nom au nouveau projet, ou laisser le nom vide pour ouvrir un dossier existant. L'agent s'ouvre dans une fenêtre à part, dans ce dossier. La première fois, il demande en anglais si vous faites confiance au dossier : descendre avec la flèche sur « Yes, I trust this folder », puis Entrée.
 
 Le même agent se lance aussi depuis PowerShell, dans une nouvelle fenêtre :
 
