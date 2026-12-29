@@ -272,3 +272,40 @@ def test_connecteur_lance_isole_comme_par_le_moteur(tmp_path):
     p = subprocess.run([sys.executable, "-I", "-X", "utf8", str(config.APP / "recherche_web.py"), str(tmp_path / ".env")], input=message, capture_output=True, timeout=30)
     r = [json.loads(x) for x in p.stdout.splitlines()]
     assert [o["name"] for o in r[0]["result"]["tools"]] == ["chercher_web", "lire_page", "meteo"] and "vide" in r[1]["result"]["content"][0]["text"]
+
+
+def test_page_jamais_gardee_en_memoire_par_le_navigateur(monkeypatch):
+    """Sinon le bouton « Écouter » manquerait encore après l'installation de la voix."""
+    import http.client
+    import http.server
+    import threading
+
+    class Moteur(http.server.BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Last-Modified", "Fri, 25 Dec 2026 03:16:00 GMT")
+            self.send_header("Cache-Control", "max-age=60")
+            self.end_headers()
+            self.wfile.write(b"<head></head><body></body>")
+
+    moteur = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Moteur)
+    page = http.server.ThreadingHTTPServer(("127.0.0.1", 0), passerelle.H)
+    for s in (moteur, page):
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+    monkeypatch.setattr(passerelle, "MOTEUR", moteur.server_address[1])
+    monkeypatch.setattr(passerelle, "PORT", page.server_address[1])
+    monkeypatch.setattr(passerelle, "journal", lambda *a: None)
+    monkeypatch.setitem(passerelle.R.moteur, "etat", "pret")
+    try:
+        c = http.client.HTTPConnection("127.0.0.1", page.server_address[1], timeout=10)
+        c.request("GET", "/")
+        r = c.getresponse()
+        assert r.status == 200 and r.headers.get_all("Cache-Control") == ["no-store"] and not r.getheader("Last-Modified")
+    finally:
+        for s in (moteur, page):
+            s.shutdown()
+            s.server_close()

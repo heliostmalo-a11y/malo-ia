@@ -436,9 +436,10 @@ class H(BaseHTTPRequestHandler):
                 b = habiller(r.read())
             s.send_response(r.status)
             for k, v in r.getheaders():
-                if k.lower() not in ("content-length", "transfer-encoding", "connection", "date", "server"):
+                if k.lower() not in ("content-length", "transfer-encoding", "connection", "date", "server") and not (page and k.lower() in ("cache-control", "last-modified", "etag")):
                     s.send_header(k, v)
             if page:
+                s.send_header("Cache-Control", "no-store")  # la page change quand un outil est installé
                 s.send_header("Content-Length", str(len(b)))
             elif r.getheader("Content-Length"):
                 s.send_header("Content-Length", r.getheader("Content-Length"))
