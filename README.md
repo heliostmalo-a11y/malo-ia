@@ -17,7 +17,8 @@ Malo-IA ouvre une fenêtre de discussion en français avec une IA installée sur
 - Si l'IA ne démarre pas, retour automatique aux réglages précédents.
 - En option, la lecture d'images : photo ou capture jointe avec le trombone (réglage « Lecture des images », environ 6 secondes par image sur le PC utilisé).
 - En option, des questions sur un **dossier de documents**, avec les sources citées. Le service de recherche n'est pas fourni.
-- En option, la **recherche Internet** en lecture seule : un bouton, éteint à chaque ouverture et bloqué dès qu'un dossier de documents sert. Wikipédia et la **météo** sans compte ; tout le web avec une clé [Perplexity](https://console.perplexity.ai/project/keys) ou [Tavily](https://www.tavily.com) ; pages difficiles et PDF avec une clé [Firecrawl](https://www.firecrawl.dev).
+- En option, la **recherche Internet** en lecture seule : un bouton, éteint à chaque ouverture et bloqué dès qu'un dossier de documents sert. Tout le web et la **météo**, gratuits et sans compte ; si la recherche ne répond pas, Wikipédia prend le relais ; pages difficiles et PDF avec une clé [Firecrawl](https://www.firecrawl.dev).
+- En option, la **lecture à voix haute** des réponses : une voix française, sur le PC et sans Internet. À télécharger une fois (235 Mo) : Réglages → « Outils et connexions » → « Installer la voix ».
 - En option, un **navigateur piloté** par l'IA, avec votre accord avant chaque nouveau site, chaque clic et chaque saisie. Éteint au départ, à installer à part (voir « Clés et navigateur »).
 - En haut de la fenêtre : le nom de l'IA utilisée et la meilleure vitesse atteinte.
 - En option, un **agent dans PowerShell** : la commande `malo` lit, écrit et corrige les fichiers d'un dossier, avec votre accord.
@@ -151,6 +152,7 @@ Malo-IA\
   terminal\     Strata
   components\   moteur téléchargé par Strata
   models\ packs\  modèle
+  modules\     voix, si elle est installée
   etat\         réglages, journal
   fenetre\      données de la fenêtre, avec les conversations
   agent\        réglages et conversations de l'agent
@@ -174,12 +176,11 @@ Malo-IA\
 Les clés sont facultatives. Réglages → « Outils et connexions » montre ce qui est branché ; le bouton « Ouvrir le fichier des clés » crée et ouvre le fichier `.env`, à côté du dossier `app`, avec une ligne par service :
 
 ```
-PERPLEXITY_API_KEY=
 TAVILY_API_KEY=
 FIRECRAWL_API_KEY=
 ```
 
-Perplexity passe avant Tavily si les deux clés sont là. Si Firecrawl refuse ou échoue, la page est lue directement. Ces services peuvent être payants : voir leurs tarifs. Perplexity et Firecrawl n'ont pas encore été essayés avec une vraie clé.
+La recherche marche sans clé, avec [ddgs](https://github.com/deedy5/ddgs) par Yahoo ; si Yahoo refuse ou change sa page, l'IA cherche dans Wikipédia et le dit. Avec une clé [Tavily](https://www.tavily.com), Tavily passe en premier. Si Firecrawl refuse ou échoue, la page est lue directement. Ces deux services peuvent être payants : voir leurs tarifs. Ils n'ont pas encore été essayés avec une vraie clé.
 
 Le navigateur piloté utilise [Playwright](https://playwright.dev) et son Firefox, dans une fenêtre à part, sans vos mots de passe enregistrés. Il n'est pas dans l'installateur. Pour l'ajouter, avec un Python déjà présent sur le PC et `D:\Malo-IA` remplacé par votre dossier :
 
@@ -192,9 +193,9 @@ Mettez ensuite `"navigateur": {"propose": true}` dans `config.json`, puis rouvre
 
 ## Confidentialité
 
-La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans les dossiers `fenetre` et `agent`. Internet sert à télécharger le moteur et les modèles.
+La page et le moteur n'écoutent que sur `127.0.0.1`. Les conversations restent dans les dossiers `fenetre` et `agent`. Internet sert à télécharger le moteur, les modèles et la voix. La lecture à voix haute se fait sur le PC, sans rien envoyer.
 
-Quand le bouton de recherche est allumé, les mots cherchés partent vers Wikipédia, ou vers Perplexity ou Tavily si leur clé est dans le fichier `.env`. Avec une clé Firecrawl, l'adresse des pages lues part chez Firecrawl. Pour la météo, le nom de la ville part vers [Open-Meteo](https://open-meteo.com). L'IA peut chercher et lire des pages, rien d'autre, sauf si vous ajoutez le navigateur piloté. La recherche est refusée si un dossier de documents est choisi ou si la conversation en contient des extraits.
+Quand le bouton de recherche est allumé, les mots cherchés partent vers Yahoo, ou vers Tavily si sa clé est dans le fichier `.env` ; sans réponse, vers Wikipédia. Avec une clé Firecrawl, l'adresse des pages lues part chez Firecrawl. Pour la météo, le nom de la ville part vers [Open-Meteo](https://open-meteo.com). L'IA peut chercher et lire des pages, rien d'autre, sauf si vous ajoutez le navigateur piloté. La recherche est refusée si un dossier de documents est choisi ou si la conversation en contient des extraits.
 
 ## Origine
 

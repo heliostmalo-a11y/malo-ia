@@ -9,14 +9,14 @@ import urllib.request
 
 import config
 import navigateur
+import recherche_gratuite
 import recherche_web
+import voix
 
 C = config.C
 PRET, LIMITE, A_FAIRE, ETEINT = "pret", "limite", "a_faire", "eteint"
 DELAI = 3
 MODELE_CLES = """# Clés de Malo-IA. Collez chaque clé après le signe =, puis enregistrez. Ne donnez ce fichier à personne.
-# Recherche sur tout le web : https://console.perplexity.ai/project/keys
-PERPLEXITY_API_KEY=
 # Lecture des pages difficiles et des PDF : https://www.firecrawl.dev/app/api-keys
 FIRECRAWL_API_KEY=
 """
@@ -46,12 +46,13 @@ def _dossiers():
 
 def _internet():
     cles = recherche_web.lire_env()
-    moteur = "Perplexity" if cles.get(recherche_web.CLE_PERPLEXITY) else "Tavily" if cles.get(recherche_web.CLE) else ""
+    cle, gratuite = bool(cles.get(recherche_web.CLE)), recherche_gratuite.installe()
     lecture = bool(cles.get(recherche_web.CLE_FIRECRAWL))
     yield _outil(
-        "Internet", "Recherche", PRET if moteur else LIMITE, moteur or "Limité",
-        "Tout le web. La clé est présente ; elle se vérifie à la première recherche." if moteur
-        else "Wikipédia seulement. Pour chercher sur tout le web, ajoutez PERPLEXITY_API_KEY dans le fichier des clés.",
+        "Internet", "Recherche", PRET if cle or gratuite else LIMITE, "Tavily" if cle else "Prêt" if gratuite else "Limité",
+        "Tout le web. La clé est présente ; elle se vérifie à la première recherche." if cle
+        else "Tout le web, gratuit et sans clé. Les mots cherchés partent chez Yahoo ; s'il ne répond pas, l'IA cherche dans Wikipédia et le dit." if gratuite
+        else "Wikipédia seulement. Pour chercher sur tout le web, installez le module ddgs : voir le mode d'emploi.",
     )  # fmt: skip
     yield _outil(
         "Internet", "Lecture des pages", PRET, "Firecrawl" if lecture else "Prêt",
@@ -69,6 +70,12 @@ def _internet():
 
 def _pc(images):
     yield _outil("Sur ce PC", "Lecture des images", PRET if images else ETEINT, "Prêt" if images else "Éteint", "Joignez une image avec le trombone." if images else "S'allume dans Réglages courants, si l'IA choisie sait lire les images.")
+    if voix.installe():
+        yield _outil("Sur ce PC", "Lecture à voix haute", PRET, "Prêt", "Cliquez sur le haut-parleur sous une réponse. La voix est produite sur ce PC, sans Internet.")
+    else:
+        taille = "%.0f Mo" % (voix.A_TELECHARGER / 1e6)
+        o = _outil("Sur ce PC", "Lecture à voix haute", ETEINT, "Non installé", "Une voix française lit les réponses, sur ce PC et sans Internet. À télécharger une seule fois : %s." % taille)
+        yield {**o, "action": {"texte": "Installer la voix (%s)" % taille, "adresse": "voix"}}
     agent = shutil.which("malo") and shutil.which("claude")
     yield _outil("Sur ce PC", "Agent « malo »", PRET if agent else ETEINT, "Prêt" if agent else "Non installé", "Crée et modifie les fichiers d'un dossier : tapez malo dans PowerShell, depuis ce dossier. Pas avec la petite IA rapide." if agent else "Demande Claude Code et la commande malo : voir le mode d'emploi.")
 

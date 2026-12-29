@@ -65,3 +65,11 @@
 .rg-outil b{display:block;font-weight:600}.rg .rg-outil small{display:block;margin-top:2px;white-space:normal;line-height:1.45}
 .rg-etat{padding:4px 10px;border-radius:99px;font-size:12.5px;white-space:nowrap;background:var(--st-surface-2);color:var(--st-ink-soft)}
 .rg-etat.pret{background:var(--st-accent-tint);color:var(--st-accent-text)}.rg-etat.limite,.rg-etat.a_faire{background:#fff4ed;color:#7c2d12}
+
+/* Bouton « Écouter » (voix.js), à côté de « Copier ». */
+[data-msg-copy][hidden]+.malo-ecouter{display:none}
+.malo-ecouter[aria-pressed=true]{color:var(--st-accent-text);background:var(--st-accent-tint)}
+.malo-ecouter--attente{animation:malo-attente 1s ease-in-out infinite alternate}
+@keyframes malo-attente{to{opacity:.4}}
+@media(prefers-reduced-motion:reduce){.malo-ecouter--attente{animation:none}}
+.rg-outil .st-btn{margin-top:8px}

@@ -6,6 +6,7 @@ import config
 import depart
 import outils
 import reglages as R
+import voix
 
 C = config.C
 MOTEUR = C["port_moteur"]
@@ -282,7 +283,7 @@ def habiller(b):
     if not n:
         journal("page du moteur inattendue : nom non remplace")
     b = re.sub(rb'(<div class="about-head">.*?</label>\s*</div>)', lambda m: m[1] + APROPOS, b, count=1, flags=re.S)
-    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script>' + (b'<script src="outils.js" defer></script>' if outils.propose() else b"") + b"</head>", 1)
+    b = b.replace(b"</head>", b'<link rel="stylesheet" href="reglages.css"><script src="dossier.js"></script>' + (b'<script src="outils.js" defer></script>' if outils.propose() else b"") + (b'<script src="voix.js" defer></script>' if voix.installe() else b"") + b"</head>", 1)
     i = b.find(b"</nav>", b.find(b"st-tabs"))
     j = b.find(b"</main>")
     if i < 0 or j < 0:
@@ -345,7 +346,7 @@ class H(BaseHTTPRequestHandler):
                 )
             if s.command == "GET" and ch == "/logo.svg":
                 return s.envoyer(200, (config.APP / "logo.svg").read_bytes(), "image/svg+xml")
-            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css", "/outils.js"):
+            if s.command == "GET" and ch in ("/reglages.js", "/reglages.css", "/outils.js", "/voix.js"):
                 return s.envoyer(
                     200, (config.APP / ch[1:]).read_bytes(), ("text/javascript" if ch.endswith("js") else "text/css") + "; charset=utf-8"
                 )
@@ -371,6 +372,20 @@ class H(BaseHTTPRequestHandler):
                     return s.envoyer(403, b'{"erreur":"refuse"}')
                 j = json.loads(s.rfile.read(k))
                 return s.envoyer(200, json.dumps({"ok": outils.repondre_demande(j.get("id"), j.get("accord"))}).encode())
+            if s.command == "POST" and ch == "/voix":
+                k = s.headers.get("Content-Length") or "0"
+                if not s.headers.get("Origin") or "json" not in (s.headers.get("Content-Type") or "") or not k.isdecimal() or int(k) > 20_000:
+                    return s.envoyer(403, b'{"erreur":"refuse"}')
+                try:
+                    j = json.loads(s.rfile.read(int(k)))
+                except ValueError:
+                    j = None
+                if not isinstance(j, dict) or not isinstance(j.get("texte"), str):
+                    return s.envoyer(400, b'{"erreur":"Demande de lecture illisible."}')
+                try:
+                    return s.envoyer(200, voix.dire(j["texte"]), "audio/wav")
+                except voix.Erreur as e:
+                    return s.envoyer(503, json.dumps({"erreur": str(e)}, ensure_ascii=False).encode())
             if not ch.startswith("/reglages/") and R.moteur["etat"] in ("chargement", "panne"):
                 if s.command == "GET" and ch in ("/", "/index.html"):
                     return s.envoyer(200, attente(), "text/html; charset=utf-8")

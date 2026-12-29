@@ -1,8 +1,8 @@
 """Connecteur de recherche Internet (protocole MCP sur l'entrée et la sortie standard), en lecture seule.
 
 Trois outils : chercher_web, lire_page (texte d'une page trouvée par chercher_web) et meteo.
-Avec une clé Perplexity (PERPLEXITY_API_KEY=...) ou Tavily (TAVILY_API_KEY=...) dans le fichier .env, la recherche couvre tout le web ;
-sans clé, seulement Wikipédia. Perplexity passe en premier si les deux clés sont là.
+La recherche couvre tout le web sans clé avec ddgs (recherche_gratuite.py), ou avec une clé Tavily (TAVILY_API_KEY=...) dans le fichier .env, qui passe en premier.
+Si aucune des deux ne répond, elle se rabat sur Wikipédia et le dit.
 Avec une clé Firecrawl (FIRECRAWL_API_KEY=...), lire_page passe par Firecrawl, et revient à la lecture directe s'il refuse ou échoue.
 Le moteur le démarre ; la passerelle ne l'autorise que si le bouton Internet est allumé et sans dossier choisi.
 """
@@ -19,11 +19,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-PERPLEXITY = "https://api.perplexity.ai/search"
 TAVILY = "https://api.tavily.com/search"
 WIKIPEDIA = "https://fr.wikipedia.org/w/api.php"
 CLE = "TAVILY_API_KEY"
-CLE_PERPLEXITY = "PERPLEXITY_API_KEY"
 FIRECRAWL = "https://api.firecrawl.dev/v2/scrape"
 CLE_FIRECRAWL = "FIRECRAWL_API_KEY"
 DELAI_FIRECRAWL = 40
@@ -150,31 +148,17 @@ def chercher_tavily(requete, cle):
     return [{"titre": x.get("title"), "adresse": x.get("url"), "extrait": x.get("content")} for x in r.get("results") or []]
 
 
-def chercher_perplexity(requete, cle):
-    demande = {"query": requete, "max_results": MAX_RESULTATS, "country": "FR", "max_tokens_per_page": 500}
-    entetes = {"Authorization": "Bearer " + cle, "Content-Type": "application/json"}
-    try:
-        r = interroger(PERPLEXITY, json.dumps(demande).encode(), entetes)
-    except Erreur as e:
-        if e.code in REFUS_CLE:
-            raise Erreur("Perplexity refuse la recherche : %s. Dis-le à l'utilisateur." % REFUS_CLE[e.code], e.code) from None
-        raise
-    return [
-        {"titre": x.get("title"), "adresse": x.get("url"), "extrait": " ".join(filter(None, (x.get("date") and "[%s]" % x["date"], x.get("snippet"))))}
-        for x in r.get("results") or []
-    ]
+def moteurs_de_recherche():
+    """[(nom affiché, fonction de recherche)], dans l'ordre d'essai."""
+    import recherche_gratuite  # pas en haut du fichier : lancé isolé, il n'a ce dossier dans son chemin qu'à la fin
 
-
-def moteur_de_recherche():
-    """(nom affiché, fonction de recherche), selon les clés présentes."""
-    for nom, cle, chercher in (("Perplexity", CLE_PERPLEXITY, chercher_perplexity), ("Tavily", CLE, chercher_tavily)):
-        valeur = lire_cle(cle)
-        if valeur:
-            return "tout le web, par " + nom, lambda requete, c=valeur, f=chercher: f(requete, c)
-    return (
-        "Wikipédia seulement (pas de prix ni d'actualité : dis-le si la réponse n'y est pas ; pour la météo, utilise l'outil meteo)",
-        chercher_wikipedia,
-    )
+    cle, L = lire_cle(CLE), []
+    if cle:
+        L.append(("tout le web, par Tavily", lambda requete: chercher_tavily(requete, cle)))
+    if recherche_gratuite.installe():
+        L.append(("tout le web, par Yahoo", recherche_gratuite.chercher))
+    L.append(("Wikipédia seulement (pas de prix ni d'actualité : dis-le si la réponse n'y est pas ; pour la météo, utilise l'outil meteo)", chercher_wikipedia))
+    return L
 
 
 def chercher_wikipedia(requete):
@@ -191,12 +175,25 @@ def chercher_web(requete):
     requete = re.sub(r"\s+", " ", str(requete or "")).strip()[:MAX_REQUETE]
     if not requete:
         raise Erreur("La recherche est vide.")
-    source, chercher = moteur_de_recherche()
-    liste = chercher(requete)
-    liste = [{k: re.sub(r"\s+", " ", str(v or "")).strip() for k, v in x.items()} for x in liste]
-    liste = [x for x in liste if x["adresse"].startswith(("http://", "https://"))]
+    from recherche_gratuite import Indisponible
+
+    moteurs, echecs = moteurs_de_recherche(), 0
+    for i, (source, chercher) in enumerate(moteurs):
+        try:
+            liste = chercher(requete)
+        except (Erreur, Indisponible):
+            if i + 1 == len(moteurs):
+                raise
+            liste = []
+        liste = [{k: re.sub(r"\s+", " ", str(v or "")).strip() for k, v in x.items()} for x in liste]
+        liste = [x for x in liste if x["adresse"].startswith(("http://", "https://"))][:MAX_RESULTATS]
+        if liste:
+            break
+        echecs += 1
     if not liste:
         return "Aucun résultat. Source : %s." % source
+    if echecs:
+        source += ". La recherche sur tout le web n'a rien donné cette fois : dis-le à l'utilisateur"
     trouvees.update(x["adresse"] for x in liste)
     corps = "\n\n".join("%d. %s\n%s\n%s" % (i, x["titre"], x["adresse"], x["extrait"][:1200]) for i, x in enumerate(liste, 1))
     return "Recherche du %s. Source : %s.\n%s\n\n%s" % (datetime.date.today().strftime("%d/%m/%Y"), source, RAPPEL, corps)

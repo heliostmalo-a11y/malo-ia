@@ -902,6 +902,13 @@ def api(methode, ch, corps):
 
             connexions.ouvrir_cles()
             return 200, {"ok": True}
+        if ch == "/reglages/voix":
+            import voix
+
+            if voix.installe():
+                raise Refus("La voix est déjà installée.")
+            lancer("Installation de la voix", voix.installer)
+            return 200, {"ok": True}
         if ch == "/reglages/annuler":
             stop.set()
             return 200, {"ok": True}

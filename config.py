@@ -3,7 +3,7 @@
 import json
 import pathlib
 
-VERSION = "0.6.2"  # affichée dans la fenêtre, et vérifiée par installation/fabriquer.py
+VERSION = "0.7.0"  # affichée dans la fenêtre, et vérifiée par installation/fabriquer.py
 APP = pathlib.Path(__file__).resolve().parent
 RACINE = APP.parent
 FICHIER = RACINE / "config.json"
@@ -49,6 +49,7 @@ C = charger()
 NOM = C["nom"]
 BASE = pathlib.Path(C["dossier"]) if C["dossier"] else RACINE
 ETAT = BASE / "etat"
+MODULES = BASE / "modules"  # composants téléchargés à la demande : la voix
 # Évènements Windows échangés avec la fenêtre.
 SIGNAL_OUVRIR = "Malo_IA_ouvrir"
 SIGNAL_FERMER = "Malo_IA_fermer"

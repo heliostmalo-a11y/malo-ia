@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 - 2026-12-29 (version d'essai)
+
+- Recherche Internet sur tout le web, gratuite et sans clé (ddgs, par Yahoo), incluse dans l'installateur. Si elle ne répond pas, l'IA cherche dans Wikipédia et le dit.
+- Lecture à voix haute des réponses, en français, sur le PC et sans Internet (Pocket TTS). Facultative : bouton « Installer la voix » dans Réglages → « Outils et connexions », 235 Mo à télécharger une fois. Un haut-parleur apparaît alors sous chaque réponse.
+- Perplexity est retiré : une clé `PERPLEXITY_API_KEY` déjà présente n'est plus utilisée. Tavily et Firecrawl restent possibles.
+
 ## 0.6.2 - 2026-12-27 (version d'essai)
 
 - Réglages : partie « Outils et connexions », avec chaque outil de l'IA, son état et comment s'en servir. Un bouton ouvre le fichier des clés.

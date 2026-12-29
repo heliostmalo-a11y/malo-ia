@@ -1,6 +1,6 @@
 # Composants tiers
 
-Ce dépôt ne contient ni le moteur ni les modèles. L'installateur contient Python et le terminal Strata (sans leurs fichiers de débogage) ; le moteur et les modèles sont téléchargés ensuite.
+Ce dépôt ne contient ni le moteur ni les modèles. L'installateur contient Python, le terminal Strata (sans leurs fichiers de débogage) et les modules de la recherche gratuite ; le moteur et les modèles sont téléchargés ensuite.
 
 ## Strata
 
@@ -33,6 +33,16 @@ SOFTWARE.
 ## Ollama (moteur de la petite IA rapide, téléchargé seulement si elle est choisie)
 
 https://github.com/ollama/ollama, Copyright (c) Ollama, licence MIT. Malo-IA lance son propre serveur Ollama, séparé de celui du PC.
+
+## Recherche gratuite (dans l'installateur)
+
+ddgs 9.16.1, https://github.com/deedy5/ddgs, et primp 2.0.3, https://github.com/deedy5/primp : Copyright (c) deedy5, licence MIT. lxml, https://lxml.de : licence BSD 3-Clause. Leurs licences complètes sont dans `python\Lib\site-packages`.
+
+## Pocket TTS (lecture à voix haute, téléchargée seulement à la demande)
+
+https://github.com/kyutai-labs/pocket-tts, Copyright (c) Kyutai, programme 3.3.0 sous licence MIT, utilisé sans modification. Le fichier `voix_francais.yaml` vient de ce projet (`pocket_tts/config/french.yaml`), avec des noms de fichiers à la place des adresses.
+
+Modèle français : Kyutai, https://huggingface.co/kyutai/pocket-tts-without-voice-cloning, licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), utilisé sans modification. Voix « Estelle » : https://huggingface.co/kyutai/tts-voices, CC0.
 
 ## Playwright (navigateur piloté, installé à part par l'utilisateur)
 

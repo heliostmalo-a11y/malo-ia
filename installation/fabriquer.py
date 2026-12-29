@@ -1,6 +1,6 @@
 """Fabrique l'installateur unique : Python, Malo-IA et le terminal Strata. L'IA et le moteur sont téléchargés chez l'utilisateur.
 
-    python installation/fabriquer.py --terminal D:\\Malo-IA\\terminal\\current --travail D:\\fabrication --version 0.2.0
+    python installation/fabriquer.py --terminal D:\\Malo-IA\\terminal\\current --travail D:\\fabrication --roues D:\\roues --version 0.2.0
 
 Python est copié depuis l'installation officielle qui exécute ce script (3.13), avec les seuls modules nécessaires.
 """
@@ -18,7 +18,12 @@ import zipfile
 
 DEPOT = pathlib.Path(__file__).resolve().parent.parent
 ISCC = pathlib.Path(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe")
-MODULES = ("pywebview", "psutil")
+MODULES = ("pywebview", "psutil", "lxml")
+# Recherche gratuite : versions contrôlées, prises dans leurs fichiers d'origine et non dans le Python qui fabrique.
+ROUES = {
+    "ddgs-9.16.1-py3-none-any.whl": "9ac0b3c19d865a9bfbf7bc7cc8090bd43d1e7adfb083a017bbece360a22e21b6",
+    "primp-2.0.3-cp310-abi3-win_amd64.whl": "5559eb070f31bbff3766bf52f26c048d569e33fd2de016024ccc6d79d0c3e508",
+}
 HORS_PYTHON = {"site-packages", "test", "idlelib", "ensurepip", "turtledemo", "venv", "__pycache__", "lib2to3"}
 HORS_DEPOT = {"tests", "installation", "docs", ".gitignore"}
 TEXTES = {".py", ".pyw", ".json", ".txt", ".md", ".js", ".css", ".html", ".cmd", ".toml", ".cfg", ".ini", "._pth"}
@@ -46,6 +51,18 @@ def modules(noms):
         vus[cle] = d
         file += [re.split(r"[ ;<>=!~\[(]", r)[0] for r in d.requires or [] if "extra ==" not in r and not re.search(r"darwin|openbsd|linux", r)]
     return vus.values()
+
+
+def roues(dossier, cible):
+    for nom, sha256 in ROUES.items():
+        f = next(dossier.rglob(nom), None)
+        if not f or hashlib.sha256(f.read_bytes()).hexdigest() != sha256:
+            raise SystemExit("Fichier absent ou différent : %s (à prendre sur pypi.org)" % nom)
+        with zipfile.ZipFile(f) as z:
+            if any(".data/" in n for n in z.namelist()):
+                raise SystemExit("Contenu inattendu dans " + nom)
+            z.extractall(cible)
+    print("Recherche :", ", ".join(ROUES))
 
 
 def python(cible):
@@ -92,6 +109,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("--terminal", type=pathlib.Path, required=True)
     a.add_argument("--travail", type=pathlib.Path, required=True)
+    a.add_argument("--roues", type=pathlib.Path, required=True, help="dossier des fichiers .whl de la recherche gratuite")
     a.add_argument("--version", required=True)
     a.add_argument("--interdit", action="append", default=[], help="texte qui ne doit figurer nulle part (nom, chemin…)")
     a.add_argument("--essai", action="store_true", help="autre nom et autre identifiant, pour essayer à côté d'une version installée")
@@ -106,6 +124,7 @@ def main():
     if contenu.exists():
         shutil.rmtree(contenu)
     python(contenu / "python")
+    roues(a.roues, contenu / "python" / "Lib" / "site-packages")
     archive = subprocess.run(["git", "-C", str(DEPOT), "archive", "--format=zip", "HEAD"], capture_output=True, check=True).stdout
     with zipfile.ZipFile(io.BytesIO(archive)) as z:
         for n in z.namelist():
@@ -122,7 +141,7 @@ def main():
         encoding="utf-8-sig",
     )  # fmt: skip
     verifier(contenu, a.interdit)
-    essai = "import tkinter, webview, clr, psutil, sys, config, reglages; tkinter.Tcl(); print(sys.version.split()[0], 'fenêtre et modules prêts')"
+    essai = "import tkinter, webview, clr, psutil, sys, config, reglages, lxml.html, ddgs, primp, recherche_gratuite; tkinter.Tcl(); recherche_gratuite._moteur(); assert ddgs.__version__ == '9.16.1'; print(sys.version.split()[0], 'fenêtre et modules prêts')"
     subprocess.run([str(contenu / "python" / "python.exe"), "-B", "-X", "utf8", "-c", essai], check=True, cwd=contenu)
 
     options = ["/DContenu=%s" % contenu, "/DSortie=%s" % a.travail, "/DVersion=" + a.version]

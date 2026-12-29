@@ -77,7 +77,7 @@ function dessiner(){
 async function connexions(z){
   if(!z.childElementCount)z.append(el("small","","Lecture des outils…"));let L;try{L=(await appel("outils")).outils}catch(e){z.replaceChildren(el("small","rg-err",e.message));return}
   z.replaceChildren();let groupe="";for(const o of L){if(o.groupe!==groupe){groupe=o.groupe;z.append(el("h3","",groupe+(groupe==="Internet"?", quand « Internet : oui » est allumé sous la question":"")))}
-    const r=el("div","rg-outil"),x=el("div");x.append(el("b","",o.nom),el("small","",o.detail));r.append(x,el("span","rg-etat "+o.etat,o.resume));z.append(r)}
+    const r=el("div","rg-outil"),x=el("div");x.append(el("b","",o.nom),el("small","",o.detail));if(o.action){const b=el("button","st-btn st-btn--secondary",o.action.texte);b.type="button";b.onclick=async()=>{b.disabled=true;await lance(o.action.adresse,{});b.disabled=E.tache.etat==="cours"};x.append(b)}r.append(x,el("span","rg-etat "+o.etat,o.resume));z.append(r)}
   const p=el("div","rg-l"),k=el("button","st-btn st-btn--secondary","Ouvrir le fichier des clés"),a=el("button","rg-lien","Actualiser la liste");k.onclick=async()=>{try{await appel("cles",{});dire("Le fichier des clés est ouvert dans le Bloc-notes. Enregistrez-le, puis actualisez la liste.")}catch(e){dire(e.message,1)}};a.onclick=()=>connexions(z);p.append(k,a);z.append(p)}
 async function programmes(z,note){
   if(!z.childElementCount)z.append(el("small","","Lecture des programmes…"));let L;try{L=(await appel("programmes")).programmes}catch(e){z.replaceChildren(el("small","rg-err",e.message));return}
@@ -105,6 +105,7 @@ function choisirDisque(m,r){r.querySelector("button").remove();const w=el("div",
 async function suivre(force){clearTimeout(minuteur);if(!E)return;let av=E.tache.etat;try{const s=await appel("suivi");Object.assign(E,s);
     jauges(s);
     if(s.moteur.etat==="chargement")etaitCharge=true;else if(etaitCharge){etaitCharge=false;if(s.moteur.etat==="pret"){location.hash="reglages";location.reload();return}await charger();return}
+    if(av==="cours"&&s.tache.etat==="fini"&&s.tache.recharger){location.hash="reglages";location.reload();return}
     if(av==="cours"&&s.tache.etat!=="cours"&&s.moteur.etat!=="chargement"){await charger();return}
     pied()}catch(e){}
   const actif=E.tache.etat==="cours"||E.moteur.etat==="chargement";minuteur=setTimeout(suivre,actif?1000:V.hidden?8000:3000)}

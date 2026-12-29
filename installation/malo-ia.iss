@@ -7,7 +7,7 @@
 #endif
 
 ; Créés par Malo-IA et Strata après l'installation.
-#define Donnees "models|ollama|polystrata|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
+#define Donnees "models|modules|ollama|polystrata|packs|mtp|dflash2|components|conversation-spill|install|marks|etat"
 #define Conversations "fenetre|agent"
 
 [Setup]

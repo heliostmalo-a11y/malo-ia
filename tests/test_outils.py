@@ -220,16 +220,17 @@ def test_etat_des_outils_sans_montrer_les_cles(tmp_path, monkeypatch):
     monkeypatch.setitem(connexions.C, "internet", {"propose": True})
     monkeypatch.setitem(connexions.C, "navigateur", {"propose": False})
     monkeypatch.setitem(connexions.C, "rag", {"actif": True, "service": "http://127.0.0.1:9", "racine": str(tmp_path / "absent")})
+    monkeypatch.setattr(connexions.recherche_gratuite, "installe", lambda: False)
     avant = {o["nom"]: o for o in connexions.lister(False)}
     assert avant["Recherche"]["etat"] == "limite" and avant["Lecture des images"]["etat"] == "eteint" and avant["Navigateur piloté"]["etat"] == "eteint"
     assert avant["Dossiers de documents (RAG)"]["resume"] == "Inaccessible"
     (tmp_path / "absent" / "affaire").mkdir(parents=True)
     (tmp_path / "absent" / "affaire" / "meta.json").write_text("{}", encoding="utf-8")
-    f.write_text("PERPLEXITY_API_KEY=cle-secrete\nFIRECRAWL_API_KEY=autre-secret\n", encoding="utf-8")
+    f.write_text("TAVILY_API_KEY=cle-secrete\nFIRECRAWL_API_KEY=autre-secret\n", encoding="utf-8")
     code, r = passerelle.R.api("GET", "/reglages/outils", None)
     texte, apres = json.dumps(r, ensure_ascii=False), {o["nom"]: o for o in r["outils"]}
     assert code == 200 and "secret" not in texte
-    assert apres["Recherche"]["resume"] == "Perplexity" and apres["Lecture des pages"]["resume"] == "Firecrawl"
+    assert apres["Recherche"]["resume"] == "Tavily" and apres["Lecture des pages"]["resume"] == "Firecrawl"
     assert apres["Dossiers de documents (RAG)"]["etat"] == "limite" and "1 dossier." in apres["Dossiers de documents (RAG)"]["detail"]
 
 
@@ -240,7 +241,7 @@ def test_fichier_des_cles_cree_mais_jamais_ecrase(tmp_path, monkeypatch):
     monkeypatch.setattr(recherche_web, "FICHIER_CLE", f)
     monkeypatch.setattr(connexions.subprocess, "Popen", lambda c: ouverts.append(c))
     assert passerelle.R.api("POST", "/reglages/cles", b"{}") == (200, {"ok": True})
-    assert "PERPLEXITY_API_KEY=" in f.read_text(encoding="utf-8") and not any(recherche_web.lire_env().values())
+    assert "FIRECRAWL_API_KEY=" in f.read_text(encoding="utf-8") and not any(recherche_web.lire_env().values())
     f.write_text("A=1\n", encoding="utf-8")
     passerelle.R.api("POST", "/reglages/cles", b"{}")
     assert f.read_text(encoding="utf-8") == "A=1\n" and len(ouverts) == 2 and ouverts[0][1] == str(f)

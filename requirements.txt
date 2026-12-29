@@ -1,2 +1,6 @@
 psutil
 pywebview>=6.2
+# Recherche gratuite sur tout le web
+ddgs==9.16.1
+primp==2.0.3
+lxml
