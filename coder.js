@@ -2,7 +2,7 @@
 (() => {
   "use strict";
   const RELANCE = 4000; // un second clic trop rapide ouvrirait deux agents
-  const BOUCLE = "malo.boucle";
+  const BOUCLE = "malo.boucle", AUTO = "malo.auto";
   let bouton = null;
 
   const el = (nom, classe, texte) => {
@@ -43,8 +43,10 @@
       for (const b of B) b.disabled = true;
       erreur.hidden = true;
       try {
-        try { localStorage.setItem(BOUCLE, boucle.checked ? "1" : ""); } catch (_) { /* stockage plein : le choix n'est pas retenu */ }
-        reussite((await demander({...corps, boucle: boucle.checked})).dossier);
+        try {
+          for (const [cle, c] of [[BOUCLE, boucle], [AUTO, auto]]) localStorage.setItem(cle, c.checked ? "1" : "");
+        } catch (_) { /* stockage plein : le choix n'est pas retenu */ }
+        reussite((await demander({...corps, boucle: boucle.checked, auto: auto.checked})).dossier);
       } catch (x) {
         signaler(x.message);
         for (const b of B) b.disabled = false;
@@ -56,10 +58,10 @@
       for (const t of [
         "La première fois, il demande en anglais si vous faites confiance au dossier. Descendez avec la flèche ↓ sur « Yes, I trust this folder », puis Entrée. « No, exit » referme l'agent.",
         "Écrivez ce que vous voulez : le but du logiciel et ce qui doit s'afficher.",
-        ...(boucle.checked ? [
-          "Il écrit ses étapes dans A_FAIRE.md et continue jusqu'à la dernière. Pour l'arrêter : Échap.",
-          "Il attend votre accord avant une commande ou une suppression : gardez un œil sur sa fenêtre.",
-        ] : ["Il demande votre accord avant d'écrire un fichier ou de lancer une commande. Maj+Tab : accepter les fichiers sans les valider un par un."]),
+        ...(boucle.checked ? ["Il écrit ses étapes dans A_FAIRE.md et continue jusqu'à la dernière. Pour l'arrêter : Échap."] : []),
+        auto.checked ? "Il attend encore votre accord avant une suppression, une installation ou une commande inhabituelle : gardez un œil sur sa fenêtre."
+          : boucle.checked ? "Il attend votre accord avant une commande ou une suppression : gardez un œil sur sa fenêtre."
+          : "Il demande votre accord avant d'écrire un fichier ou de lancer une commande. Maj+Tab : accepter les fichiers sans les valider un par un.",
         "Pour quitter : /exit. Laissez " + document.title + " ouverte pendant ce temps.",
       ]) aide.append(el("li", "", t));
       pied.append(action("Compris", "malo-accord__oui", fermer));
@@ -89,11 +91,16 @@
     });
     parcourir.hidden = !(window.pywebview && window.pywebview.api && window.pywebview.api.choisir_dossier);
     ligne.append(dossier, parcourir);
-    const boucle = el("input"), choix = el("label", "malo-coder__boucle"), texte = el("span");
-    boucle.type = "checkbox";
-    boucle.checked = localStorage.getItem(BOUCLE) === "1";
-    texte.append(el("b", "", "Continuer jusqu'à ce que ce soit fini"), el("small", "", "Il écrit les fichiers du projet sans demander. Les commandes et les suppressions attendent toujours votre accord."));
-    choix.append(boucle, texte);
+    const aCocher = (cle, titre, aide) => {
+      const c = el("input"), l = el("label", "malo-coder__choix"), t = el("span");
+      c.type = "checkbox";
+      c.checked = localStorage.getItem(cle) === "1";
+      t.append(el("b", "", titre), el("small", "", aide));
+      l.append(c, t);
+      return c;
+    };
+    const boucle = aCocher(BOUCLE, "Continuer jusqu'à ce que ce soit fini", "Il est relancé tant qu'il reste des étapes. Il écrit les fichiers du projet sans demander.");
+    const auto = aCocher(AUTO, "Accepter tout seul", "Il écrit les fichiers et lance ses programmes Python ou JavaScript sans demander. Suppressions, installations et autres commandes attendent votre accord. Risque : un programme mal écrit peut toucher à d'autres fichiers du PC.");
     const reprise = el("div", "malo-coder__recents"), pied = el("div", "malo-accord__pied");
     reprise.hidden = true;
     const oui = el("button", "malo-accord__oui");
@@ -108,7 +115,7 @@
       reprise,
       champ("Nom du nouveau projet", "Un dossier à ce nom est créé. Laissez vide pour ouvrir un dossier qui existe déjà.", nom),
       champ("Dossier", "Avec un nom : là où ranger le nouveau projet. Sans nom : le dossier à ouvrir.", ligne),
-      choix, erreur, pied,
+      boucle.parentElement, auto.parentElement, erreur, pied,
     );
     carte.onsubmit = (x) => { x.preventDefault(); lancer({dossier: dossier.value, nom: nom.value}); };
     fond.append(carte);

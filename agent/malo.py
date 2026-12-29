@@ -29,10 +29,11 @@ INSTALLER_CLAUDE = "irm https://claude.ai/install.ps1 | iex"
 OUTILS = "Bash,PowerShell,Read,Edit,Write,Glob,Grep"
 ATTENTE_OUVERTURE = 240
 BOUCLE = "--boucle"  # l'agent continue jusqu'au bout de sa liste d'étapes
+AUTO = "--auto"  # fichiers du projet et programmes Python ou JavaScript lancés sans demander
 FENETRE = "--fenetre"  # ajouté par le bouton « Coder » : la fenêtre n'appartient qu'à l'agent
 # Imposé à chaque lancement : Claude Code propose de rendre le mode automatique permanent, or une IA locale juge mal les risques.
 MODE = "manual"
-MODE_BOUCLE = "acceptEdits"  # choisi par l'utilisateur avec la boucle : fichiers du projet écrits sans demander, commandes toujours soumises
+MODE_FICHIERS = "acceptEdits"  # choisi par l'utilisateur avec la boucle ou l'acceptation : fichiers du projet écrits sans demander
 CONSIGNES = """# Consignes de l'agent Malo-IA
 
 - Réponds toujours en français, brièvement.
@@ -114,14 +115,22 @@ def modele_charge():
         return "inconnu"
 
 
-def reglages_boucle():
-    """Réglages ajoutés pour ce lancement seulement. Les suppressions demandent l'accord, même si l'écriture des fichiers est acceptée."""
-    crochet = {"type": "command", "command": sys.executable, "args": ["-X", "utf8", str(pathlib.Path(boucle.__file__).resolve()), str(DOSSIER / "boucle")], "timeout": 60}
-    effacer = [o + "(" + c + " *)" for o, C in (("Bash", ("rm", "rmdir", "mv", "sed")), ("PowerShell", ("Remove-Item", "Clear-Content", "Move-Item"))) for c in C]
-    return {"hooks": {e: [{"hooks": [crochet]}] for e in ("UserPromptSubmit", "Stop")}, "permissions": {"ask": effacer}}
+def _regles(*commandes):
+    return ["%s(%s)" % (outil, c) for outil in ("Bash", "PowerShell") for c in commandes]
 
 
-def commande(claude, options, modele="inconnu", en_boucle=False):
+def reglages_lancement(en_boucle, auto):
+    """Réglages ajoutés pour ce lancement seulement. « ask » passe avant « allow » : suppressions et installations demandent toujours l'accord."""
+    r = {"permissions": {"ask": _regles("rm *", "rmdir *", "mv *", "sed *", "Remove-Item *", "Clear-Content *", "Move-Item *", "pip *", "* pip *")}}
+    if auto:
+        r["permissions"]["allow"] = _regles("python *", "py *", "pytest *", "node *")
+    if en_boucle:
+        crochet = {"type": "command", "command": sys.executable, "args": ["-X", "utf8", str(pathlib.Path(boucle.__file__).resolve()), str(DOSSIER / "boucle")], "timeout": 60}
+        r["hooks"] = {e: [{"hooks": [crochet]}] for e in ("UserPromptSubmit", "Stop")}
+    return r
+
+
+def commande(claude, options, modele="inconnu", en_boucle=False, auto=False):
     # Sans cette phrase, le modèle répète le texte de Claude Code et se présente comme Claude.
     identite = (
         "Identité : tu es Malo-IA, une IA locale qui tourne sur ce PC, sans service en ligne. Ton modèle est %s. "
@@ -129,8 +138,9 @@ def commande(claude, options, modele="inconnu", en_boucle=False):
         "Si on te demande ton nom ou ton modèle, réponds cela."
     ) % modele
     mode, plus = MODE, []
+    if en_boucle or auto:
+        mode, plus = MODE_FICHIERS, ["--settings", json.dumps(reglages_lancement(en_boucle, auto))]
     if en_boucle:
-        mode, plus = MODE_BOUCLE, ["--settings", json.dumps(reglages_boucle())]
         identite += boucle.CONSIGNES
     return [claude, "--tools", OUTILS, "--strict-mcp-config", "--no-chrome", "--permission-mode", mode, *plus, "--append-system-prompt", identite, *options]
 
@@ -179,8 +189,8 @@ def empechement():
 
 
 def main():
-    options = [o for o in sys.argv[1:] if o != BOUCLE]
-    en_boucle = BOUCLE in sys.argv[1:]
+    options = [o for o in sys.argv[1:] if o not in (BOUCLE, AUTO)]
+    en_boucle, auto = BOUCLE in sys.argv[1:], AUTO in sys.argv[1:]
     ici = pathlib.Path.cwd()
     if ici == pathlib.Path(ici.anchor) or ici == pathlib.Path.home():
         print("Placez-vous d'abord dans le dossier de travail, par exemple :  cd D:\\MonProjet")
@@ -194,7 +204,7 @@ def main():
         print("Malo-IA ne répond pas. Ouvrez-la avec son icône, puis recommencez.")
         return 4
     preparer()
-    return subprocess.run(commande(trouver_claude(), options, modele_charge(), en_boucle), env=environnement(contexte_actuel())).returncode
+    return subprocess.run(commande(trouver_claude(), options, modele_charge(), en_boucle, auto), env=environnement(contexte_actuel())).returncode
 
 
 if __name__ == "__main__":

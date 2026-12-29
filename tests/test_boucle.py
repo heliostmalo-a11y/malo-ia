@@ -82,7 +82,7 @@ def test_fichiers_ecrits_sans_liste_rappel_une_seule_fois(tmp_path):
 def test_programme_appele_comme_par_claude_code(tmp_path):
     projet, etats = tmp_path / "Projet été", tmp_path / "etats"
     projet.mkdir()
-    crochet = malo.reglages_boucle()["hooks"]["Stop"][0]["hooks"][0]
+    crochet = malo.reglages_lancement(True, False)["hooks"]["Stop"][0]["hooks"][0]
 
     def appeler(evenement, **plus):
         j = {"session_id": "abc-1", "cwd": str(projet), "hook_event_name": evenement, **plus}
@@ -107,3 +107,27 @@ def test_boucle_seulement_sur_demande_et_suppressions_soumises():
     r = json.loads(avec[avec.index("--settings") + 1])
     assert {"Bash(rm *)", "PowerShell(Remove-Item *)"} <= set(r["permissions"]["ask"]) and "allow" not in r["permissions"]
     assert set(r["hooks"]) == {"UserPromptSubmit", "Stop"} and boucle.LISTE in avec[avec.index("--append-system-prompt") + 1]
+
+
+def test_acceptation_limitee_et_seulement_sur_demande():
+    c = malo.commande("claude", ["-p", "x"], auto=True)
+    r = json.loads(c[c.index("--settings") + 1])
+    assert c[c.index("--permission-mode") + 1] == "acceptEdits" and "hooks" not in r and boucle.LISTE not in c[c.index("--append-system-prompt") + 1]
+    permis, soumis = r["permissions"]["allow"], r["permissions"]["ask"]
+    assert {x.split("(")[1] for x in permis} == {"python *)", "py *)", "pytest *)", "node *)"}  # jamais « tout accepter »
+    assert {"Bash(rm *)", "PowerShell(Remove-Item *)", "Bash(* pip *)", "PowerShell(* pip *)"} <= set(soumis)
+
+
+def test_options_de_malo_retirees_avant_claude(monkeypatch, tmp_path):
+    vus = []
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["malo.py", malo.BOUCLE, malo.AUTO, "-p", "x"])
+    monkeypatch.setattr(malo, "empechement", lambda: None)
+    monkeypatch.setattr(malo, "pret", lambda: True)
+    monkeypatch.setattr(malo, "preparer", lambda: None)
+    monkeypatch.setattr(malo, "modele_charge", lambda: "essai")
+    monkeypatch.setattr(malo.shutil, "which", lambda n: "claude")
+    monkeypatch.setattr(malo.subprocess, "run", lambda c, **k: vus.append(c) or type("R", (), {"returncode": 0}))
+    assert malo.main() == 0 and malo.BOUCLE not in vus[0] and malo.AUTO not in vus[0] and vus[0][-2:] == ["-p", "x"]
+    r = json.loads(vus[0][vus[0].index("--settings") + 1])
+    assert "hooks" in r and "allow" in r["permissions"]

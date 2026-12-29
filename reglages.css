@@ -79,7 +79,7 @@
 .malo-coder__carte{display:flex;flex-direction:column;gap:16px;font-size:14px}.malo-coder__carte h2,.malo-coder__carte p{margin:0}.malo-coder__carte .malo-accord__alerte{white-space:pre-line}
 .malo-coder__carte label{display:flex;flex-direction:column;gap:6px}.malo-coder__carte b{font-weight:600}.malo-coder__carte small{font-size:12.5px;line-height:1.45;color:#5b6673}
 .malo-coder__carte input{box-sizing:border-box;width:100%;padding:9px 11px;border:1px solid #cfd4da;border-radius:8px;background:#fff;color:#17212b;font:inherit}
-.malo-coder__carte .malo-coder__boucle{flex-direction:row;align-items:flex-start;gap:10px;cursor:pointer}.malo-coder__boucle input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:#0a7d5c}.malo-coder__boucle span{display:flex;flex-direction:column;gap:3px}
+.malo-coder__carte .malo-coder__choix{flex-direction:row;align-items:flex-start;gap:10px;cursor:pointer}.malo-coder__choix input{flex:none;width:18px;height:18px;margin:1px 0 0;accent-color:#0a7d5c}.malo-coder__choix span{display:flex;flex-direction:column;gap:3px}
 .malo-coder__ligne{display:flex;gap:8px}.malo-coder__recents{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .malo-coder__ligne button,.malo-coder__recents button{flex:none;max-width:100%;min-height:34px;padding:0 14px;overflow:hidden;text-overflow:ellipsis;border:1px solid #cfd4da;border-radius:8px;background:#f4f6f8;color:#17212b;font:inherit;cursor:pointer}
 .malo-coder__carte ul{margin:0;padding-left:20px;line-height:1.5}.malo-coder__chemin{font-family:Consolas,monospace;font-size:13px;overflow-wrap:anywhere}.malo-coder__carte .malo-accord__pied{margin-top:0}.malo-coder [hidden]{display:none}

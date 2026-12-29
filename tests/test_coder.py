@@ -36,6 +36,8 @@ def test_nouveau_projet_cree_et_agent_ouvert_dedans(lances, tmp_path):
     assert pathlib.Path(commande[0]).name == "python.exe" and commande[-2:] == [str(config.APP / "agent" / "malo.py"), coder.malo.FENETRE]
     coder.ouvrir(d, boucle=True)
     assert lances.pop()[0][-1] == coder.malo.BOUCLE
+    coder.ouvrir(d, boucle=True, auto=True)
+    assert lances.pop()[0][-2:] == [coder.malo.BOUCLE, coder.malo.AUTO]
     assert str(options["cwd"]) == d and options["creationflags"] == subprocess.CREATE_NEW_CONSOLE and "shell" not in options
 
 
@@ -94,7 +96,7 @@ def test_route_coder(lances, tmp_path, monkeypatch):
 
     try:
         assert demander("GET") == (200, {"dossier": str(tmp_path / "Projets"), "recents": [], "refus": ""})
-        demande = json.dumps({"dossier": str(tmp_path / "Projets"), "nom": "x", "boucle": "oui", "commande": "calc"})
+        demande = json.dumps({"dossier": str(tmp_path / "Projets"), "nom": "x", "boucle": "oui", "auto": 1, "commande": "calc"})
         assert demander("POST", demande, origine=False)[0] == 403 and not lances
         assert demander("POST", demande) == (200, {"dossier": str(tmp_path / "Projets" / "x")})
         assert len(lances) == 1 and lances[0][0][-1] == coder.malo.FENETRE

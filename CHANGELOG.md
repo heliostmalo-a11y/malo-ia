@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.3 - 2026-12-29 (version d'essai)
+
+- « Coder » : case « Accepter tout seul ». L'agent écrit les fichiers du projet et lance ses programmes Python ou JavaScript sans demander. Les suppressions, les installations et les autres commandes attendent toujours votre accord. Attention : un programme lancé ainsi a accès à tout le PC. Dans PowerShell : `malo --auto`.
+
 ## 0.7.2 - 2026-12-29 (version d'essai)
 
 - « Coder » : case « Continuer jusqu'à ce que ce soit fini ». L'agent écrit ses étapes dans `A_FAIRE.md` et il est relancé tant qu'il en reste, avec une vérification à la fin. Il s'arrête s'il a une question, s'il ne progresse plus ou après 30 relances. Avec cette case, il écrit les fichiers du projet sans demander ; les commandes et les suppressions attendent toujours votre accord. Dans PowerShell : `malo --boucle`.
