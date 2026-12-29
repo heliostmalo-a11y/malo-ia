@@ -140,7 +140,8 @@ New-Item -ItemType Directory -Force $env:LOCALAPPDATA, $env:APPDATA | Out-Null
 Avec le Python 3.13 de python.org, les modules de `requirements.txt` et Inno Setup 6 :
 
 ```powershell
-python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --version 0.6.2
+pip download --no-deps --only-binary=:all: --dest D:\roues ddgs==9.16.1 primp==2.0.3
+python installation\fabriquer.py --terminal D:\Malo-IA\terminal\current --travail D:\fabrication --roues D:\roues --version 0.7.0
 ```
 
 ### Dossiers
