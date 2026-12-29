@@ -51,7 +51,8 @@ def _retenir(dossier):
 
 def etat():
     refus = malo.empechement()
-    return {"dossier": str(dossier_propose()), "recents": recents(), "refus": refus[1] if refus else "", "accepter": config.C["coder"]["accepter"]}
+    L = recents()
+    return {"dossier": str(dossier_propose()), "recents": L, "suites": [d for d in L if malo.conversations(d)], "refus": refus[1] if refus else "", "accepter": config.C["coder"]["accepter"]}
 
 
 def _nom(texte):
@@ -85,16 +86,17 @@ def _dossier(texte, nom):
     return p
 
 
-def lancer(dossier, boucle=False, auto=False):
+def lancer(dossier, boucle=False, auto=False, suite=False):
+    options = [o for o, voulu in ((malo.BOUCLE, boucle), (malo.AUTO, auto), (malo.SUITE, suite)) if voulu]
     python = pathlib.Path(sys.executable).with_name("python.exe")
     subprocess.Popen(
-        [str(python), "-X", "utf8", str(config.APP / "agent" / "malo.py"), malo.FENETRE, *([malo.BOUCLE] if boucle else []), *([malo.AUTO] if auto else [])],
+        [str(python), "-X", "utf8", str(config.APP / "agent" / "malo.py"), malo.FENETRE, *options],
         cwd=dossier,
         creationflags=subprocess.CREATE_NEW_CONSOLE,
     )
 
 
-def ouvrir(dossier, nom="", boucle=False, auto=False):
+def ouvrir(dossier, nom="", boucle=False, auto=False, suite=False):
     """Crée le dossier si un nom est donné, puis y ouvre l'agent. Renvoie son adresse."""
     p = _dossier(dossier, _nom(nom))
     refus = malo.empechement()
@@ -103,7 +105,7 @@ def ouvrir(dossier, nom="", boucle=False, auto=False):
     with _verrou:
         try:
             p.mkdir(parents=True, exist_ok=True)
-            lancer(p, boucle, auto)
+            lancer(p, boucle, auto, suite and bool(malo.conversations(p)))
         except OSError as e:
             raise Erreur("Impossible d'ouvrir ce dossier : %s" % (e.strerror or e)) from None
         _retenir(str(p))

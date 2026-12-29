@@ -46,18 +46,19 @@
         try {
           for (const [cle, c] of [[BOUCLE, boucle], [AUTO, auto]]) localStorage.setItem(cle, c.checked ? "1" : "");
         } catch (_) { /* stockage plein : le choix n'est pas retenu */ }
-        reussite((await demander({...corps, boucle: boucle.checked, auto: auto.checked})).dossier);
+        reussite((await demander({...corps, boucle: boucle.checked, auto: auto.checked})).dossier, corps.suite);
       } catch (x) {
         signaler(x.message);
         for (const b of B) b.disabled = false;
       }
     }
 
-    function reussite(dossier) {
+    function reussite(dossier, suite) {
       const pied = el("div", "malo-accord__pied"), aide = el("ul");
       for (const t of [
         "La première fois, il demande en anglais si vous faites confiance au dossier. Descendez avec la flèche ↓ sur « Yes, I trust this folder », puis Entrée. « No, exit » referme l'agent.",
-        "Écrivez ce que vous voulez : le but du logiciel et ce qui doit s'afficher.",
+        suite ? "S'il montre une liste, choisissez la conversation à reprendre avec les flèches, puis Entrée. Écrivez ensuite : « Reprends où tu t'es arrêté et termine. »"
+          : "Écrivez ce que vous voulez : le but du logiciel et ce qui doit s'afficher.",
         ...(boucle.checked ? ["Il écrit ses étapes dans A_FAIRE.md et continue jusqu'à la dernière. Pour l'arrêter : Échap."] : []),
         auto.checked ? "Il attend encore votre accord avant une suppression, une installation ou une commande inhabituelle : gardez un œil sur sa fenêtre."
           : boucle.checked ? "Il attend votre accord avant une commande ou une suppression : gardez un œil sur sa fenêtre."
@@ -130,11 +131,13 @@
       if (localStorage.getItem(AUTO) === null) auto.checked = e.accepter;
       if (e.recents.length) {
         reprise.append(el("b", "", "Reprendre un projet"));
+        const suites = e.suites || [];
         for (const d of e.recents) {
-          const b = action(d.split("\\").pop() || d, "", () => lancer({dossier: d, nom: ""}));
+          const b = action(d.split("\\").pop() || d, "", () => lancer({dossier: d, nom: "", suite: suites.includes(d)}));
           b.title = d;
           reprise.append(b);
         }
+        if (suites.length) reprise.append(el("small", "", "Reprend une conversation avec l'agent. Pour en commencer une nouvelle : le dossier ci-dessous, puis « Ouvrir et coder »."));
         reprise.hidden = false;
       }
     } catch (x) { signaler(x.message); }

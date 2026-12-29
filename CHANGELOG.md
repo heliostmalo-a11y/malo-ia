@@ -4,6 +4,7 @@
 
 - La croix demande « Voulez-vous quitter Malo-IA ? » avant de fermer. La question prévient si l'agent « Coder » est ouvert ou si l'IA est en train d'écrire.
 - « Accepter tout seul » est limité au dossier du projet : un programme Python lancé par l'agent ne peut plus écrire, déplacer ou effacer ailleurs, sauf dans le dossier temporaire de Windows, ni lancer un autre logiciel. Il peut encore lire ailleurs. C'est une protection contre les erreurs, pas contre un programme conçu pour la contourner. Les programmes JavaScript demandent de nouveau votre accord.
+- « Coder » : un projet de la liste « Reprendre un projet » reprend la conversation avec l'agent, avec un choix s'il y en a plusieurs. Avant, il en ouvrait une neuve. « Ouvrir et coder » en commence toujours une nouvelle.
 - Réglages : après « Désactivé », remettre « Accélérateur de réponse » sur « Automatique » le rallume vraiment. Avant, il restait éteint sans le dire.
 - Réglage `coder.accepter` dans `config.json` pour cocher cette case d'office.
 

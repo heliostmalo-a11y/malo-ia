@@ -390,7 +390,7 @@ class H(BaseHTTPRequestHandler):
                     return s.envoyer(403, b'{"erreur":"refuse"}')
                 try:
                     j = json.loads(s.rfile.read(int(k)))
-                    j = {"dossier": coder.ouvrir(j["dossier"], j.get("nom", ""), j.get("boucle") is True, j.get("auto") is True)}
+                    j = {"dossier": coder.ouvrir(j["dossier"], j.get("nom", ""), j.get("boucle") is True, j.get("auto") is True, j.get("suite") is True)}
                 except (ValueError, KeyError, TypeError, AttributeError):
                     return s.envoyer(400, b'{"erreur":"Demande illisible."}')
                 except coder.Erreur as e:

@@ -4,6 +4,7 @@ import http.client
 import http.server
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import threading
@@ -39,6 +40,25 @@ def test_nouveau_projet_cree_et_agent_ouvert_dedans(lances, tmp_path):
     coder.ouvrir(d, boucle=True, auto=True)
     assert lances.pop()[0][-2:] == [coder.malo.BOUCLE, coder.malo.AUTO]
     assert str(options["cwd"]) == d and options["creationflags"] == subprocess.CREATE_NEW_CONSOLE and "shell" not in options
+
+
+def test_reprend_la_derniere_conversation_du_dossier(lances, tmp_path, monkeypatch):
+    monkeypatch.setattr(coder.malo, "DOSSIER", tmp_path / "agent")
+    d = coder.ouvrir(str(tmp_path / "Projets"), "Déjà fait")
+    coder.ouvrir(d, suite=True)  # jamais ouvert : Claude Code refuserait de reprendre
+    assert coder.malo.SUITE not in lances.pop()[0] and coder.etat()["suites"] == []
+    range_ = tmp_path / "agent" / "projects" / re.sub("[^a-zA-Z0-9]", "-", d)
+    range_.mkdir(parents=True)
+    (range_ / "x.jsonl").write_text("{}")
+    assert coder.etat()["suites"] == [d]
+    coder.ouvrir(d, boucle=True, auto=True, suite=True)
+    assert lances.pop()[0][-3:] == [coder.malo.BOUCLE, coder.malo.AUTO, coder.malo.SUITE]
+    coder.ouvrir(d)
+    assert coder.malo.SUITE not in lances.pop()[0]
+    options = [coder.malo.AUTO, coder.malo.SUITE]
+    assert coder.malo.suite_a_choisir(options, d) == options
+    (range_ / "y.jsonl").write_text("{}")
+    assert coder.malo.suite_a_choisir(options, d) == [coder.malo.AUTO, "--resume"]
 
 
 def test_dossier_existant_garde_ses_fichiers_et_devient_recent(lances, tmp_path):
@@ -96,7 +116,7 @@ def test_route_coder(lances, tmp_path, monkeypatch):
         return r.status, json.loads(r.read())
 
     try:
-        assert demander("GET") == (200, {"dossier": str(tmp_path / "Projets"), "recents": [], "refus": "", "accepter": False})
+        assert demander("GET") == (200, {"dossier": str(tmp_path / "Projets"), "recents": [], "suites": [], "refus": "", "accepter": False})
         demande = json.dumps({"dossier": str(tmp_path / "Projets"), "nom": "x", "boucle": "oui", "auto": 1, "commande": "calc"})
         assert demander("POST", demande, origine=False)[0] == 403 and not lances
         assert demander("POST", demande) == (200, {"dossier": str(tmp_path / "Projets" / "x")})

@@ -6,6 +6,7 @@ Les variables ne valent que pour ce lancement : le Claude habituel de l'utilisat
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -31,6 +32,7 @@ ATTENTE_OUVERTURE = 240
 BOUCLE = "--boucle"  # l'agent continue jusqu'au bout de sa liste d'étapes
 AUTO = "--auto"  # fichiers du projet et programmes Python lancés sans demander, sans pouvoir écrire hors du dossier
 LIMITE = config.APP / "agent" / "limite"  # sitecustomize.py, chargé par chaque Python que l'agent lance
+SUITE, LISTE_SUITES = "--continue", "--resume"  # options de Claude Code : dernière conversation du dossier, ou choix dans une liste
 FENETRE = "--fenetre"  # ajouté par le bouton « Coder » : la fenêtre n'appartient qu'à l'agent
 # Imposé à chaque lancement : Claude Code propose de rendre le mode automatique permanent, or une IA locale juge mal les risques.
 MODE = "manual"
@@ -113,6 +115,16 @@ def limiter(e, dossier):
     e["MALO_DOSSIER"] = str(dossier)
     e["PYTHONPATH"] = os.pathsep.join(x for x in (str(LIMITE), e.get("PYTHONPATH")) if x)
     return e
+
+
+def conversations(dossier):
+    """Conversations de l'agent dans ce dossier. Claude Code range ses conversations sous un nom tiré de l'adresse."""
+    return list((DOSSIER / "projects" / re.sub(r"[^a-zA-Z0-9]", "-", str(dossier))).glob("*.jsonl"))
+
+
+def suite_a_choisir(options, dossier):
+    """La dernière conversation n'est pas toujours la bonne : s'il y en a plusieurs, l'utilisateur choisit."""
+    return [LISTE_SUITES if o == SUITE and len(conversations(dossier)) > 1 else o for o in options]
 
 
 def modele_charge():
@@ -222,6 +234,7 @@ if __name__ == "__main__":
     seule = FENETRE in sys.argv
     if seule:
         sys.argv.remove(FENETRE)
+        sys.argv[1:] = suite_a_choisir(sys.argv[1:], pathlib.Path.cwd())
     try:
         code = main()
     except KeyboardInterrupt:
