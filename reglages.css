@@ -61,6 +61,10 @@
 
 /* Bandeau du haut : nom de l'IA et pic de vitesse, à gauche de la pastille d'état. */
 
+/* Fenêtre moyenne : les onglets ne se tassent pas sous le nom de l'IA, les indicateurs passent à la ligne, à droite. */
+.st-header .st-tabs{flex-shrink:0}
+@media(min-width:901px){.st-header{flex-wrap:wrap;justify-content:flex-end;row-gap:2px;padding-block:env(safe-area-inset-top) 2px}}
+
 /* Outils et connexions */
 .rg-outils{margin-top:14px}.rg-outils h3{margin:16px 0 2px;font-size:13px;font-weight:600;color:var(--st-ink-muted)}.rg-outils>.rg-l{margin-top:14px;align-items:center}
 .rg-outil{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 16px;align-items:center;padding:10px 0;border-bottom:1px solid var(--st-line-soft);font-size:14px}

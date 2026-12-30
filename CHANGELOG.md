@@ -1,7 +1,8 @@
 # Changelog
 
-## 0.7.13 - 2026-12-30 (préparée, non publiée)
+## 0.7.13 - 2026-12-30 (version d'essai)
 
+- Barre du haut : l'onglet « Réglages » ne recouvre plus le nom de l'IA ; dans une fenêtre moyenne, les indicateurs passent à la ligne.
 - Désinstallation : les conversations de Qwen Code sont proposées à la suppression avec les autres, et leur dossier n'empêche plus de réinstaller au même endroit.
 - « À propos » : liens « Signaler une réponse inappropriée » et « Confidentialité ».
 
