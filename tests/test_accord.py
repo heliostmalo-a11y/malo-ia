@@ -136,3 +136,8 @@ def test_bash_present(monkeypatch, tmp_path):
     (tmp_path / "Git" / "bin" / "bash.exe").touch()
     monkeypatch.setattr(malo.shutil, "which", lambda n: str(tmp_path / "Git" / "cmd" / "git.exe"))
     assert malo.bash_present()
+
+def test_chemin_maquille_refuse(tmp_path):
+    for commande in (r"mkdir sous/\.\./\.\./dehors", r"cat sous/\.\./\.\./secret", r"touch \.\./x", r"cat \.env"):
+        assert not accord.accepter(commande, tmp_path)
+

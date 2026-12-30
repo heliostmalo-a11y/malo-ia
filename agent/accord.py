@@ -82,7 +82,8 @@ def _decouper(texte):
 
 
 def _nu(mot):
-    return re.sub(r"\"((?:[^\"\\]|\\.)*)\"|'([^']*)'", lambda m: m[1] if m[1] is not None else m[2], mot, flags=re.S)
+    """Le mot tel que Bash le lira. Hors guillemets, « \\. » vaut « . » : sans cela « \\.\\./ » sortirait du dossier sans être vu."""
+    return re.sub(r"\"((?:[^\"\\]|\\.)*)\"|'([^']*)'|\\(.)", lambda m: next(g for g in m.groups() if g is not None), mot, flags=re.S)
 
 
 def _lieu(mot, ici):

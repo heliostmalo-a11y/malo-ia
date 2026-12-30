@@ -2,6 +2,7 @@
 
 ## 0.7.12 - 2026-12-30 (version d'essai)
 
+- Sécurité : en « Accepter tout seul », un chemin écrit avec des barres obliques inverses pouvait sortir du dossier du projet sans accord (lecture et création d'éléments vides).
 - Désinstallation : les conversations de Qwen Code sont proposées à la suppression avec les autres, et leur dossier n'empêche plus de réinstaller au même endroit.
 - « À propos » : liens « Signaler une réponse inappropriée » et « Confidentialité ».
 
