@@ -13,7 +13,7 @@ import sys
 import threading
 
 import config
-from agent import malo
+from agent import malo, qwen
 
 RECENTS = config.ETAT / "projets.json"
 MAX_RECENTS = 5
@@ -49,10 +49,16 @@ def _retenir(dossier):
     os.replace(t, RECENTS)
 
 
+def agent():
+    """Qwen Code s'il est installé, sinon Claude Code."""
+    return qwen if qwen.installe() else malo
+
+
 def etat():
-    refus = malo.empechement()
+    a = agent()
+    refus = a.empechement()
     L = recents()
-    return {"dossier": str(dossier_propose()), "recents": L, "suites": [d for d in L if malo.conversations(d)], "refus": refus[1] if refus else "", "accepter": config.C["coder"]["accepter"]}
+    return {"programme": "Qwen Code" if a is qwen else "Claude Code", "dossier": str(dossier_propose()), "recents": L, "suites": [d for d in L if a.conversations(d)], "refus": refus[1] if refus else "", "accepter": config.C["coder"]["accepter"]}
 
 
 def _nom(texte):
@@ -86,11 +92,11 @@ def _dossier(texte, nom):
     return p
 
 
-def lancer(dossier, boucle=False, auto=False, suite=False):
+def lancer(dossier, boucle=False, auto=False, suite=False, script="malo.py"):
     options = [o for o, voulu in ((malo.BOUCLE, boucle), (malo.AUTO, auto), (malo.SUITE, suite)) if voulu]
     python = pathlib.Path(sys.executable).with_name("python.exe")
     subprocess.Popen(
-        [str(python), "-X", "utf8", str(config.APP / "agent" / "malo.py"), malo.FENETRE, *options],
+        [str(python), "-X", "utf8", str(config.APP / "agent" / script), malo.FENETRE, *options],
         cwd=dossier,
         creationflags=subprocess.CREATE_NEW_CONSOLE,
     )
@@ -99,13 +105,14 @@ def lancer(dossier, boucle=False, auto=False, suite=False):
 def ouvrir(dossier, nom="", boucle=False, auto=False, suite=False):
     """Crée le dossier si un nom est donné, puis y ouvre l'agent. Renvoie son adresse."""
     p = _dossier(dossier, _nom(nom))
-    refus = malo.empechement()
+    a = agent()
+    refus = a.empechement()
     if refus:
         raise Erreur(refus[1])
     with _verrou:
         try:
             p.mkdir(parents=True, exist_ok=True)
-            lancer(p, boucle, auto, suite and bool(malo.conversations(p)))
+            lancer(p, boucle, auto, suite and bool(a.conversations(p)), "qwen.py" if a is qwen else "malo.py")
         except OSError as e:
             raise Erreur("Impossible d'ouvrir ce dossier : %s" % (e.strerror or e)) from None
         _retenir(str(p))

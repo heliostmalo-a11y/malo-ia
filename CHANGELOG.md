@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.11 - 2026-12-30 (version d'essai)
+
+- En haut de la page principale : la mémoire prise sur le PC et sur la carte graphique, avec un bouton « Libérer » (liste des programmes, fermeture après confirmation).
+- « Coder » : si [Qwen Code](https://github.com/QwenLM/qwen-code) est installé, il est ouvert à la place de Claude Code, sur l'IA locale, avec la boucle et « Accepter tout seul » limité au dossier. Sinon rien ne change.
+
 ## 0.7.10 - 2026-12-29 (version d'essai)
 
 - « Accepter tout seul » : l'agent n'utilise plus PowerShell dans ce mode, seulement Bash. Seules les commandes Bash pouvaient être acceptées sans question. Sans Git Bash sur le PC, il garde PowerShell et peut encore demander.

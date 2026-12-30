@@ -59,8 +59,9 @@ def ia_occupee():
 
 
 def agent_ouvert():
-    chemin = str(config.APP / "agent" / "malo.py").lower()
-    return any(chemin in " ".join(p.info["cmdline"] or []).lower() for p in psutil.process_iter(["cmdline"]))
+    chemins = [str(config.APP / "agent" / n).lower() for n in ("malo.py", "qwen.py")]
+    lignes = [" ".join(p.info["cmdline"] or []).lower() for p in psutil.process_iter(["cmdline"])]
+    return any(c in ligne for c in chemins for ligne in lignes)
 
 
 def texte_confirmation(agent, occupee):

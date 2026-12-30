@@ -171,12 +171,18 @@ def reglages_lancement(en_boucle, auto):
     return r
 
 
-def bash_present():
-    """Git Bash est-il installé ? Sans lui, Claude Code n'a que PowerShell."""
+def git_bash():
+    """Le bash.exe de Git Bash, ou None."""
     impose, git = os.environ.get("CLAUDE_CODE_GIT_BASH_PATH"), shutil.which("git")
     dossiers = list(pathlib.Path(git).resolve().parents)[:4] if git else []
     dossiers += [pathlib.Path(os.environ[v]) / "Git" for v in ("ProgramFiles", "ProgramFiles(x86)") if os.environ.get(v)]
-    return bool(impose and os.path.isfile(impose)) or any((d / "bin" / "bash.exe").is_file() for d in dossiers)
+    essais = ([pathlib.Path(impose)] if impose else []) + [d / "bin" / "bash.exe" for d in dossiers]
+    return next((b for b in essais if b.is_file()), None)
+
+
+def bash_present():
+    """Git Bash est-il installé ? Sans lui, Claude Code n'a que PowerShell."""
+    return bool(git_bash())
 
 
 def commande(claude, options, modele="inconnu", en_boucle=False, auto=False):
@@ -219,8 +225,8 @@ def trouver_claude():
     return shutil.which("claude") or (str(seul) if seul.is_file() else None)
 
 
-def empechement():
-    """(code, explication) si l'agent ne peut pas marcher sur ce PC ou avec l'IA choisie, sinon None."""
+def empechement_ia():
+    """(code, explication) si l'IA choisie ne permet pas de coder, sinon None. Vaut pour les deux programmes d'agent."""
     if famille_actuelle() == "ollama":
         return 5, (
             "La commande malo ne marche pas avec la petite IA rapide : sa mémoire de conversation est trop courte pour cet usage.\n"
@@ -231,6 +237,14 @@ def empechement():
             "La mémoire de conversation de la petite IA savante est trop courte pour la commande malo.\n"
             "Dans l'onglet Réglages de Malo-IA, mettez « Longueur de texte retenue » sur « Moyenne », puis recommencez."
         )
+    return None
+
+
+def empechement():
+    """(code, explication) si l'agent ne peut pas marcher sur ce PC ou avec l'IA choisie, sinon None."""
+    refus = empechement_ia()
+    if refus:
+        return refus
     if not trouver_claude():
         return 3, (
             "Il manque Claude Code, le logiciel gratuit qui sert d'agent. Aucun compte n'est nécessaire avec l'IA locale.\n"

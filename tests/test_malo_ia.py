@@ -4,6 +4,8 @@ import json
 import pathlib
 import sys
 
+import types
+
 import pytest
 
 APP = pathlib.Path(__file__).resolve().parent.parent
@@ -186,3 +188,11 @@ def test_accelerateur_rallume_apres_un_arret():
     assert auto[auto.index("--mtp") + 1] == "on" and "--drafting" not in auto
     assert coupe[coupe.index("--drafting") + 1] == "off" and "--mtp" not in coupe
     assert "--mtp" not in reglages.arguments(dict(reglages.DEFAUT, famille="mistral"), 1)
+
+
+def test_memoire_du_pc_et_de_la_carte(monkeypatch):
+    monkeypatch.setattr(passerelle.psutil, "virtual_memory", lambda: types.SimpleNamespace(total=64 * 2**30, available=8 * 2**30))
+    monkeypatch.setattr(passerelle.R, "carte", lambda: None)  # PC sans carte NVIDIA
+    assert passerelle.memoire() == {"ram": {"utilise": 56 * 2**30, "total": 64 * 2**30}, "carte": None}
+    assert 'id="ia-memoire" hidden' in passerelle.bandeau().decode() and 'id="ia-liberer"' in passerelle.bandeau().decode()
+

@@ -2,6 +2,7 @@
 import html, http.client, json, re, threading, time, unicodedata, urllib.parse, urllib.request, pathlib, hashlib, math
 from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import psutil
 import coder
 import config
 import depart
@@ -207,6 +208,8 @@ def enrichir(corps, nom):
 
 JS = r"""(()=>{const K="ia.dossier";const f0=window.fetch;let net=false;const PROPOSE=/*INTERNET*/false;
 const MINI=32;let vu=null;
+const RAM_JUSTE=3*2**30;const go=(n,d)=>(n/2**30).toFixed(d).replace(".",",");
+async function memoire(){const z=document.getElementById("ia-memoire");try{if(z&&!document.hidden){const r=await f0.call(window,"memoire",{cache:"no-store"});if(!r.ok)throw 0;const m=await r.json(),a=m.ram,c=m.carte,libre=a.total-a.utilise;z.textContent="RAM "+go(a.utilise,0)+" / "+go(a.total,0)+" Go"+(c?" · Carte "+go(c.utilise,1)+" / "+go(c.total,0)+" Go":"");z.title="Mémoire du PC : "+go(libre,1)+" Go libres."+(c?" Mémoire de la carte graphique"+(c.nom?" ("+c.nom+")":"")+" : "+go(c.total-c.utilise,1)+" Go libres.":"")+(libre<RAM_JUSTE?" La mémoire du PC est presque pleine : l'IA peut ralentir.":"");z.style.color=libre<RAM_JUSTE?"#d97706":"";z.hidden=false}}catch(e){if(z)z.hidden=true}setTimeout(memoire,5000)}
 function noterPic(m){const n=document.getElementById("ia-modele"),z=document.getElementById("ia-pic");if(!m||!n||!z)return;const nom=n.textContent;if(!vu){try{vu=JSON.parse(sessionStorage.getItem("malo.pic"))}catch(e){}if(!vu||vu.nom!==nom)vu={nom,v:0}}
 const l=m.live||{},L=(m.requests||[]).filter(x=>x.output_tokens>=MINI).map(x=>x.decode_tok_s||0);if(l.state==="generating"&&l.generated>=MINI)L.push(l.tok_s||0);const v=Math.max(vu.v,...L);if(v>vu.v){vu.v=v;sessionStorage.setItem("malo.pic",JSON.stringify(vu))}
 if(vu.v)z.textContent="Pic : "+(vu.v<10?vu.v.toFixed(1).replace(".",","):Math.round(vu.v))+" tokens/s"}
@@ -219,7 +222,7 @@ const add=(v,t)=>{const o=document.createElement("option");o.value=v;o.textConte
 const c=localStorage.getItem(K)||"";s.value=L.includes(c)?c:"";const maj=()=>{s.style.borderColor=s.value?"#0ab887":"#cfd4da";s.style.fontWeight=s.value?"600":"400"};localStorage.setItem(K,s.value);maj();majNet();
 s.onchange=()=>{localStorage.setItem(K,s.value);maj();majNet()};h.after(s);}
 const reprendre=()=>{const q=sessionStorage.getItem("malo.question"),z=document.getElementById("input");if(!q)return;if(!z)return setTimeout(reprendre,300);sessionStorage.removeItem("malo.question");if(z.value)return;z.value=q;z.dispatchEvent(new Event("input",{bubbles:true}));z.focus()};
-const debut=()=>{init();setTimeout(reprendre,400)};document.readyState==="loading"?addEventListener("DOMContentLoaded",debut):debut();})();"""
+const debut=()=>{init();memoire();setTimeout(reprendre,400)};document.readyState==="loading"?addEventListener("DOMContentLoaded",debut):debut();})();"""
 ONGLET = (
     b'<button class="st-tab" role="tab" id="tab-btn-reglages" aria-controls="view-reglages" aria-selected="false" data-tab="reglages"><svg class="st-icon st-icon--sm"><use href="web/sprite.svg#i-settings"/></svg><span>'
     + "Réglages".encode()
@@ -276,11 +279,18 @@ def nom_modele():
         return ""
 
 
+def memoire():
+    """Mémoire du PC et de la carte graphique (None sans carte lisible), pour le bandeau du haut."""
+    v = psutil.virtual_memory()
+    return {"ram": {"utilise": v.total - v.available, "total": v.total}, "carte": R.carte()}
+
+
 def bandeau():
     n = html.escape(nom_modele(), quote=True)
     return (
         '<span class="ia-modele" id="ia-modele" title="IA utilisée : %s">%s</span><span class="ia-pic" id="ia-pic" '
-        'title="Meilleure vitesse depuis l\'ouverture de la fenêtre">Pic : — tokens/s</span>' % (n, n)
+        'title="Meilleure vitesse depuis l\'ouverture de la fenêtre">Pic : — tokens/s</span><span class="ia-memoire" id="ia-memoire" hidden></span>'
+        '<button type="button" class="ia-liberer" id="ia-liberer" title="Voir les programmes qui occupent la mémoire et fermer ceux qui ne servent pas">Libérer</button>' % (n, n)
     ).encode()
 
 
@@ -339,6 +349,8 @@ class H(BaseHTTPRequestHandler):
         ch = s.path.split("?")[0]
         question = None
         try:
+            if s.command == "GET" and ch == "/memoire":
+                return s.envoyer(200, json.dumps(memoire(), ensure_ascii=False).encode())
             if s.command == "GET" and ch == "/dossiers":
                 if not RAG_ACTIF:
                     return s.envoyer(200, b'{"dossiers": []}')

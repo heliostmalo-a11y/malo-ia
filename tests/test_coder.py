@@ -24,6 +24,7 @@ def lances(tmp_path, monkeypatch):
     for v in ("APPDATA", "LOCALAPPDATA"):
         monkeypatch.setenv(v, str(tmp_path / "AppData"))
     monkeypatch.setattr(coder, "RECENTS", tmp_path / "etat" / "projets.json")
+    monkeypatch.setattr(coder.qwen, "installe", lambda: False)
     monkeypatch.setattr(coder, "dossier_propose", lambda: tmp_path / "Projets")
     monkeypatch.setattr(coder.malo, "empechement", lambda: None)
     monkeypatch.setattr(coder.subprocess, "Popen", lambda *a, **k: L.append((a[0], k)))
@@ -100,6 +101,15 @@ def test_empechement_affiche_sans_rien_creer(lances, tmp_path, monkeypatch):
     assert not lances and not (tmp_path / "Projets").exists()
 
 
+def test_qwen_code_ouvert_seulement_s_il_est_installe(lances, tmp_path, monkeypatch):
+    monkeypatch.setattr(coder.qwen, "installe", lambda: True)
+    monkeypatch.setattr(coder.qwen, "empechement", lambda: None)
+    monkeypatch.setattr(coder.qwen, "conversations", lambda d: ["x"])
+    d = coder.ouvrir(str(tmp_path / "Projets"), "x", suite=True)
+    assert lances.pop()[0][-3:] == [str(config.APP / "agent" / "qwen.py"), coder.malo.FENETRE, coder.malo.SUITE]
+    assert coder.etat()["programme"] == "Qwen Code" and coder.etat()["suites"] == [d]
+
+
 def test_route_coder(lances, tmp_path, monkeypatch):
     s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), passerelle.H)
     threading.Thread(target=s.serve_forever, daemon=True).start()
@@ -116,7 +126,7 @@ def test_route_coder(lances, tmp_path, monkeypatch):
         return r.status, json.loads(r.read())
 
     try:
-        assert demander("GET") == (200, {"dossier": str(tmp_path / "Projets"), "recents": [], "suites": [], "refus": "", "accepter": False})
+        assert demander("GET") == (200, {"programme": "Claude Code", "dossier": str(tmp_path / "Projets"), "recents": [], "suites": [], "refus": "", "accepter": False})
         demande = json.dumps({"dossier": str(tmp_path / "Projets"), "nom": "x", "boucle": "oui", "auto": 1, "commande": "calc"})
         assert demander("POST", demande, origine=False)[0] == 403 and not lances
         assert demander("POST", demande) == (200, {"dossier": str(tmp_path / "Projets" / "x")})
@@ -129,7 +139,8 @@ def test_route_coder(lances, tmp_path, monkeypatch):
         s.server_close()
 
 
-def test_fenetre_reste_ouverte_pour_lire_l_explication(tmp_path):
+@pytest.mark.parametrize("programme", ["malo.py", "qwen.py"])
+def test_fenetre_reste_ouverte_pour_lire_l_explication(programme):
     """Lancé depuis le dossier personnel, l'agent refuse : l'explication doit rester à l'écran jusqu'à Entrée."""
-    p = subprocess.run([sys.executable, "-X", "utf8", str(config.APP / "agent" / "malo.py"), coder.malo.FENETRE], cwd=pathlib.Path.home(), input=b"\n", capture_output=True, timeout=30)
+    p = subprocess.run([sys.executable, "-X", "utf8", str(config.APP / "agent" / programme), coder.malo.FENETRE], cwd=pathlib.Path.home(), input=b"\n", capture_output=True, timeout=30)
     assert p.returncode == 2 and "Appuyez sur Entrée" in p.stdout.decode("utf-8")

@@ -91,6 +91,12 @@ function jauges(s){for(const[i,l,t]of[["rg-ram",s.ram.libre,s.ram.total],["rg-gp
   const o=V.querySelector(".rg-occ");if(o)o.textContent=(s.occupants||[]).length?"Aussi dessus : "+s.occupants.map(x=>x.nom+" "+go(x.taille)).join(", ")+". L'IA répond moins vite.":""}
 function liens(){const s=V.querySelector(".rg-schema");if(!s||!s.offsetWidth)return;s.querySelector("svg")?.remove();const N="http://www.w3.org/2000/svg",g=document.createElementNS(N,"svg"),o=s.getBoundingClientRect();
   for(const p of s.querySelectorAll(".rg-piece")){const a=p.getBoundingClientRect(),lecture=p.classList.contains("lecture");for(const id of lecture?["rg-gpu"]:["rg-ram","rg-gpu"]){const b=document.getElementById(id).getBoundingClientRect(),x1=a.right-o.left,y1=a.top+a.height/2-o.top,x2=b.left-o.left,y2=b.top+b.height*(lecture?.7:.4)-o.top,m=x2-55,q=document.createElementNS(N,"path");q.setAttribute("d",`M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`);if(lecture)q.setAttribute("class","lecture");g.append(q)}}s.append(g)}
+// Bouton « Libérer » du bandeau : la même liste que dans les Réglages, sans quitter la conversation.
+const liberer=document.getElementById("ia-liberer");
+if(liberer)liberer.onclick=()=>{if(document.querySelector(".malo-liberer"))return;const fond=el("div","malo-accord malo-liberer"),carte=el("div","malo-accord__carte"),zone=el("div"),pied=el("div","malo-accord__pied"),retour=el("button","","Retour");
+  fond.setAttribute("role","dialog");fond.setAttribute("aria-label","Libérer de la mémoire");retour.type="button";
+  const echap=e=>{if(e.key==="Escape")fermer()},fermer=()=>{fond.remove();document.removeEventListener("keydown",echap);liberer.focus()};retour.onclick=fermer;document.addEventListener("keydown",echap);
+  pied.append(retour);carte.append(el("h2","","Libérer de la mémoire"),el("p","","Fermez les programmes dont vous ne vous servez pas. Rien ne se ferme sans votre clic. L'IA elle-même occupe la plus grande part : c'est normal."),zone,pied);fond.append(carte);document.body.append(fond);retour.focus();programmes(zone)};
 addEventListener("resize",()=>V.hidden||liens());
 function pied(){const p=document.getElementById("rg-pied");if(!p||!E)return;p.replaceChildren();p.hidden=false;const d=el("div");p.append(d);const t=E.tache,m=E.moteur;
   if(m.etat==="chargement"){d.append(el("strong","",m.message||"Redémarrage du modèle…"),el("div","","Compte une à deux minutes. La discussion est coupée pendant ce temps."));return}

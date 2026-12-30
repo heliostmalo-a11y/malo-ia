@@ -3,7 +3,7 @@
   "use strict";
   const RELANCE = 4000; // un second clic trop rapide ouvrirait deux agents
   const BOUCLE = "malo.boucle", AUTO = "malo.accepter";
-  let bouton = null;
+  let bouton = null, qwen = false; // qwen : Qwen Code est installé, il remplace Claude Code
 
   const el = (nom, classe, texte) => {
     const e = document.createElement(nom);
@@ -56,14 +56,14 @@
     function reussite(dossier, suite) {
       const pied = el("div", "malo-accord__pied"), aide = el("ul");
       for (const t of [
-        "La première fois, il demande en anglais si vous faites confiance au dossier. Descendez avec la flèche ↓ sur « Yes, I trust this folder », puis Entrée. « No, exit » referme l'agent.",
+        ...(qwen ? [] : ["La première fois, il demande en anglais si vous faites confiance au dossier. Descendez avec la flèche ↓ sur « Yes, I trust this folder », puis Entrée. « No, exit » referme l'agent."]),
         suite ? "S'il montre une liste, choisissez la conversation à reprendre avec les flèches, puis Entrée. Écrivez ensuite : « Reprends où tu t'es arrêté et termine. »"
           : "Écrivez ce que vous voulez : le but du logiciel et ce qui doit s'afficher.",
         ...(boucle.checked ? ["Il écrit ses étapes dans A_FAIRE.md et continue jusqu'à la dernière. Pour l'arrêter : Échap."] : []),
         auto.checked ? "Il attend encore votre accord avant une suppression, une installation ou une commande inhabituelle : gardez un œil sur sa fenêtre."
           : boucle.checked ? "Il attend votre accord avant une commande ou une suppression : gardez un œil sur sa fenêtre."
-          : "Il demande votre accord avant d'écrire un fichier ou de lancer une commande. Maj+Tab : accepter les fichiers sans les valider un par un.",
-        "Pour quitter : /exit. Laissez " + document.title + " ouverte pendant ce temps.",
+          : "Il demande votre accord avant d'écrire un fichier ou de lancer une commande. " + (qwen ? "Tab" : "Maj+Tab") + " : accepter les fichiers sans les valider un par un.",
+        "Pour quitter : " + (qwen ? "/quit" : "/exit") + ". Laissez " + document.title + " ouverte pendant ce temps.",
       ]) aide.append(el("li", "", t));
       pied.append(action("Compris", "malo-accord__oui", fermer));
       carte.replaceChildren(el("h2", "", "L'agent s'ouvre dans une autre fenêtre"), el("p", "malo-coder__chemin", dossier), aide, pied);
@@ -102,6 +102,7 @@
     };
     const boucle = aCocher(BOUCLE, "Continuer jusqu'à ce que ce soit fini", "Il est relancé tant qu'il reste des étapes. Il écrit les fichiers du projet sans demander.");
     const auto = aCocher(AUTO, "Accepter tout seul", "Dans le dossier du projet seulement, il écrit les fichiers et lance ses programmes Python sans demander. Un programme qui veut écrire ailleurs est bloqué. Suppressions, installations et autres commandes attendent votre accord.");
+    const intro = el("p", "", "Un agent crée et modifie les fichiers du dossier choisi, avec votre accord.");
     const reprise = el("div", "malo-coder__recents"), pied = el("div", "malo-accord__pied");
     reprise.hidden = true;
     const oui = el("button", "malo-accord__oui");
@@ -112,7 +113,7 @@
     pied.append(action("Annuler", "", fermer), oui);
     carte.append(
       el("h2", "", "Coder un logiciel"),
-      el("p", "", "Un agent crée et modifie les fichiers du dossier choisi, avec votre accord."),
+      intro,
       boucle.parentElement, auto.parentElement, // avant les projets récents : un clic sur l'un d'eux lance l'agent aussitôt
       reprise,
       champ("Nom du nouveau projet", "Un dossier à ce nom est créé. Laissez vide pour ouvrir un dossier qui existe déjà.", nom),
@@ -127,6 +128,8 @@
     try {
       const e = await demander();
       if (!dossier.value) dossier.value = e.dossier;
+      qwen = e.programme === "Qwen Code";
+      intro.textContent = e.programme + " crée et modifie les fichiers du dossier choisi, avec votre accord. Il utilise l'IA de ce PC.";
       if (e.refus) signaler(e.refus);
       if (localStorage.getItem(AUTO) === null) auto.checked = e.accepter;
       if (e.recents.length) {

@@ -23,14 +23,20 @@ def ligne(mesures, session):
     return t + ("  ·  Conversation remplie à %d %%" % rempli if rempli else "")
 
 
+def lire(session):
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/metrics" % config.C["port_page"], timeout=1.5) as r:
+            return ligne(json.load(r), session)
+    except (OSError, ValueError):
+        return "%s ne répond pas" % config.NOM
+
+
 def main():
     try:
         session = json.loads(sys.stdin.buffer.read() or b"{}")
-        with urllib.request.urlopen("http://127.0.0.1:%d/metrics" % config.C["port_page"], timeout=1.5) as r:
-            t = ligne(json.load(r), session)
-    except (OSError, ValueError):
-        t = "%s ne répond pas" % config.NOM
-    sys.stdout.buffer.write(t.encode("utf-8"))
+    except ValueError:
+        session = {}
+    sys.stdout.buffer.write(lire(session).encode("utf-8"))
 
 
 if __name__ == "__main__":
