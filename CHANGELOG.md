@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.12 - 2026-12-30 (version d'essai)
+
+- Sécurité : en « Accepter tout seul », un chemin écrit avec des barres obliques inverses pouvait sortir du dossier du projet sans accord (lecture et création d'éléments vides).
+
 ## 0.7.11 - 2026-12-30 (version d'essai)
 
 - En haut de la page principale : la mémoire prise sur le PC et sur la carte graphique, avec un bouton « Libérer » (liste des programmes, fermeture après confirmation).
