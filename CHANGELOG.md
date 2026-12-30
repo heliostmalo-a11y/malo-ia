@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.12 - 2026-12-30 (version d'essai)
+
+- Désinstallation : les conversations de Qwen Code sont proposées à la suppression avec les autres, et leur dossier n'empêche plus de réinstaller au même endroit.
+- « À propos » : liens « Signaler une réponse inappropriée » et « Confidentialité ».
+
 ## 0.7.11 - 2026-12-30 (version d'essai)
 
 - En haut de la page principale : la mémoire prise sur le PC et sur la carte graphique, avec un bouton « Libérer » (liste des programmes, fermeture après confirmation).

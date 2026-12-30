@@ -196,3 +196,8 @@ def test_memoire_du_pc_et_de_la_carte(monkeypatch):
     assert passerelle.memoire() == {"ram": {"utilise": 56 * 2**30, "total": 64 * 2**30}, "carte": None}
     assert 'id="ia-memoire" hidden' in passerelle.bandeau().decode() and 'id="ia-liberer"' in passerelle.bandeau().decode()
 
+
+def test_desinstallation_connait_les_dossiers_de_conversations():
+    iss = (config.APP / "installation" / "malo-ia.iss").read_text(encoding="utf-8")
+    assert '#define Conversations "fenetre|agent|qwen"' in iss and "{app}\\qwen'" in iss
+

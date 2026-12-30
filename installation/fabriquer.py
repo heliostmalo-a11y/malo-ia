@@ -94,6 +94,12 @@ def signataire(f):
     return s if s.startswith("Valid") else ""
 
 
+def non_signes(dossier):
+    """Fichiers programmes sans signature valable : le Microsoft Store n'en accepte aucun."""
+    c = "Get-ChildItem -LiteralPath '%s' -Recurse -File -Include *.exe,*.dll,*.pyd | Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid' } | ForEach-Object FullName" % dossier
+    return subprocess.run(["powershell", "-NoProfile", "-Command", c], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
 def verifier(contenu, interdits):
     """Rien de personnel ne doit partir : ni chemins du PC de fabrication, ni données de Malo-IA."""
     for n in ("config.json", ".env", "etat", "fenetre", "models", "packs"):
@@ -112,6 +118,7 @@ def main():
     a.add_argument("--roues", type=pathlib.Path, required=True, help="dossier des fichiers .whl de la recherche gratuite")
     a.add_argument("--version", required=True)
     a.add_argument("--interdit", action="append", default=[], help="texte qui ne doit figurer nulle part (nom, chemin…)")
+    a.add_argument("--store", action="store_true", help="échoue si un programme, installateur compris, n'est pas signé")
     a.add_argument("--essai", action="store_true", help="autre nom et autre identifiant, pour essayer à côté d'une version installée")
     a = a.parse_args()
     if subprocess.run(["git", "-C", str(DEPOT), "status", "--porcelain"], capture_output=True, text=True).stdout and not a.essai:
@@ -150,6 +157,10 @@ def main():
     subprocess.run([str(ISCC), "/Qp", *options, str(DEPOT / "installation" / "malo-ia.iss")], check=True)
     exe = a.travail / ("Malo-IA%s-Installation.exe" % ("-essai" if a.essai else ""))
     print(exe, "%.0f Mo" % (exe.stat().st_size / 1e6), "SHA-256", hashlib.sha256(exe.read_bytes()).hexdigest())
+    if a.store:
+        manquants = non_signes(contenu) + ([] if signataire(exe) else [str(exe)])
+        if manquants:
+            raise SystemExit("Refusé pour le Store : %d fichiers sans signature, dont %s" % (len(manquants), manquants[-1]))
 
 
 if __name__ == "__main__":
