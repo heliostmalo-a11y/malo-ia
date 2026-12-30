@@ -96,7 +96,7 @@ def signataire(f):
 
 def non_signes(dossier):
     """Fichiers programmes sans signature valable : le Microsoft Store n'en accepte aucun."""
-    c = "Get-ChildItem -LiteralPath '%s' -Recurse -File -Include *.exe,*.dll,*.pyd | Where-Object { (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid' } | ForEach-Object FullName" % dossier
+    c = "Get-ChildItem -LiteralPath '%s' -Recurse -File | Where-Object { $_.Extension -in '.exe','.dll','.pyd' -and (Get-AuthenticodeSignature -LiteralPath $_.FullName).Status -ne 'Valid' } | ForEach-Object FullName" % dossier
     return subprocess.run(["powershell", "-NoProfile", "-Command", c], capture_output=True, text=True, check=True).stdout.splitlines()
 
 
