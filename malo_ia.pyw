@@ -457,9 +457,13 @@ def fenetre_cachee():
 
 
 def port_pris(p):
-    with socket.socket() as s:
-        s.settimeout(1)
-        return s.connect_ex(("127.0.0.1", p)) == 0
+    # Lu dans la liste de Windows : tenter une connexion à un port libre y attend une seconde pour rien.
+    try:
+        return any(c.status == psutil.CONN_LISTEN and c.laddr.port == p for c in psutil.net_connections("tcp"))
+    except (psutil.Error, OSError):
+        with socket.socket() as s:
+            s.settimeout(1)
+            return s.connect_ex(("127.0.0.1", p)) == 0
 
 
 def plus_gros():

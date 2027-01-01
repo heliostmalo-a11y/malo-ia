@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.15 - 2027-01-01 (version d'essai)
+
+- Ouverture : deux secondes d'attente inutile retirées. La vérification des deux ports attendait une seconde chacun. Mesuré sur une RTX 5080 (Qwen3.8 IQ3_XXS, moteur 0.1.97) : 22,5 et 23,4 s, contre 24,4 s juste avant.
+
 ## 0.7.14 - 2027-01-01 (version d'essai)
 
 - Ouverture plus courte avec une carte NVIDIA. Le dossier où NVIDIA garde les programmes de la carte déjà préparés peut maintenant atteindre 4 Go au lieu de 1 Go : une fois plein, une partie était refaite à chaque ouverture. Mesuré sur une RTX 5080 (Qwen3.8 IQ3_XXS, moteur 0.1.97) : 25 s au lieu de 45 à 51 s, à partir de la troisième ouverture.
