@@ -88,6 +88,10 @@ def test_relancer_refuse_sans_origine(adresse):
     assert e.value.code == 403 and not reglages.a_relancer.is_set()
 
 
+def test_place_pour_les_programmes_de_la_carte():
+    assert malo_ia.ENV["CUDA_CACHE_MAXSIZE"] == "4294967296"
+
+
 def test_disque_du_modele_absent_affiche_la_raison(lanceur, monkeypatch):
     monkeypatch.setattr(malo_ia, "suspendre", lambda: None)
     monkeypatch.setattr(reglages, "moteur", {"etat": "arret", "message": ""})

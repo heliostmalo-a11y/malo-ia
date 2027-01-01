@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.14 - 2027-01-01 (version d'essai)
+
+- Ouverture plus courte avec une carte NVIDIA. Le dossier où NVIDIA garde les programmes de la carte déjà préparés peut maintenant atteindre 4 Go au lieu de 1 Go : une fois plein, une partie était refaite à chaque ouverture. Mesuré sur une RTX 5080 (Qwen3.8 IQ3_XXS, moteur 0.1.97) : 25 s au lieu de 45 à 51 s, à partir de la troisième ouverture.
+- Le démarrage rapide n'est plus refusé quand le moteur a mis à jour son fichier des experts les plus demandés.
+
 ## 0.7.13 - 2026-12-30 (version d'essai)
 
 - Barre du haut : l'onglet « Réglages » ne recouvre plus le nom de l'IA ; dans une fenêtre moyenne, les indicateurs passent à la ligne.

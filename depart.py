@@ -24,6 +24,8 @@ VERSION = 1
 MARGE_HORLOGE = 1  # la date d'un fichier peut être en retard de quelques millisecondes sur l'horloge
 # Écrits par le moteur après chaque départ : leur changement ne dit rien sur la configuration.
 CLES_VARIABLES = {"engine_ready_s"}
+# Fichier que le moteur réécrit pendant l'usage (experts les plus demandés) et relit de lui-même à chaque départ.
+CLE_HABITUDES = "expert_profile_save"
 VRAM_GENANTE = 1.5 * 2**30
 DUREES = ETAT / "durees_ouverture.json"
 DUREE_INCONNUE = 30  # secondes, avant la première mesure sur ce PC
@@ -69,7 +71,8 @@ def signature(arguments, configuration, installation, profil):
     """Empreinte de tout ce qui décide du départ. OSError ou ValueError : pas de départ direct."""
     c = {k: v for k, v in json.loads(pathlib.Path(configuration).read_text(encoding="utf-8-sig")).items() if k not in CLES_VARIABLES}
     source = pathlib.Path(installation).read_text(encoding="utf-8-sig") if installation else ""
-    traces = {f: _trace(f) for f in sorted(set(_chemins(c)))}
+    suivis = set(_chemins(c)) - {c.get(CLE_HABITUDES)}
+    traces = {f: _trace(f) for f in sorted(suivis)}
     versions = [os.path.realpath(config.BASE / "terminal" / "current")]
     versions += sorted(p.name for p in (config.BASE / "components" / "engine").iterdir())
     accelerateur = config.BASE / "dflash2"

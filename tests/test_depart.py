@@ -58,6 +58,19 @@ def test_tout_changement_redemande_un_depart_complet(installation):
     assert depart.profil_direct(ARGS, inst) is None
 
 
+def test_les_habitudes_du_moteur_ne_bloquent_pas_le_depart_direct(installation):
+    base, _, conf, inst = installation
+    habitudes = base / "experts.bin"
+    c = json.loads(conf.read_text(encoding="utf-8"))
+    conf.write_text(json.dumps(dict(c, expert_profile_save=str(habitudes))), encoding="utf-8")
+    habitudes.write_bytes(b"1")
+    depart.retenir(ARGS, inst)
+    habitudes.write_bytes(b"22")  # réécrit par le moteur toutes les quelques réponses
+    assert depart.profil_direct(ARGS, inst)
+    conf.write_text(json.dumps(dict(c, expert_profile_save=str(base / "autre.bin"))), encoding="utf-8")
+    assert depart.profil_direct(ARGS, inst) is None
+
+
 def test_avancement_lu_dans_les_journaux_du_seul_essai_en_cours(installation):
     base, *_ = installation
     j = base / "Strata/launch/x-64k.engine.log"

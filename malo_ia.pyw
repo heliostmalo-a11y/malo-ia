@@ -23,6 +23,7 @@ NW = subprocess.CREATE_NO_WINDOW
 TITRE = config.NOM
 MEMOIRE_REFUSEE = "pinned-memory-exhausted"
 ANNULE = 99
+CACHE_CARTE = 4 * 2**30  # maximum permis par NVIDIA
 annule = threading.Event()
 lancement = {"commande": None}
 import depart, moteur_ollama, moteur_savante, outils, passerelle, premiere_fois, programmes, reglages as R
@@ -37,6 +38,8 @@ ENV = dict(
     STRATA_COMPONENTS_DIR=str(BASE / "components"),
     STRATA_UPDATE_CHECK="0",
     PYTHONIOENCODING="utf-8",
+    # Programmes de la carte déjà compilés. À 1 Go (valeur d'origine) le dossier déborde : une partie est recompilée à chaque ouverture.
+    CUDA_CACHE_MAXSIZE=str(CACHE_CARTE),
 )
 R.ENV = ENV
 R.STRATA = STRATA
