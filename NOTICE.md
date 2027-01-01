@@ -1,5 +1,7 @@
 # Composants tiers
 
+La licence non commerciale de Malo-IA ne s'applique pas aux composants ci-dessous, ni aux fichiers `voix_francais.yaml` et `profil_savante.txt` qui en viennent : chacun garde sa propre licence.
+
 Ce dépôt ne contient ni le moteur ni les modèles. L'installateur contient Python, le terminal Strata (sans leurs fichiers de débogage) et les modules de la recherche gratuite ; le moteur et les modèles sont téléchargés ensuite.
 
 ## Strata

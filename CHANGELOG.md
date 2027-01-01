@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.16 - 2027-01-01 (version d'essai)
+
+- Licence : Malo-IA passe de MIT à PolyForm Noncommercial 1.0.0, usage non commercial seulement. Les versions jusqu'à la 0.7.15 restent sous MIT. Strata et les autres composants gardent leur licence. Rien d'autre ne change.
+
 ## 0.7.15 - 2027-01-01 (version d'essai)
 
 - Ouverture : deux secondes d'attente inutile retirées. La vérification des deux ports attendait une seconde chacun. Mesuré sur une RTX 5080 (Qwen3.8 IQ3_XXS, moteur 0.1.97) : 22,5 et 23,4 s, contre 24,4 s juste avant.

@@ -140,7 +140,7 @@ def main():
     shutil.copytree(a.terminal.resolve(), contenu / "terminal" / "current", ignore=sans())
     (contenu / "commande").mkdir()
     shutil.copy2(DEPOT / "installation" / "malo.cmd", contenu / "commande" / ("malo-essai.cmd" if a.essai else "malo.cmd"))
-    entete = "%s %s\n\nCe programme installe Malo-IA, Python et le terminal Strata. L'IA est téléchargée ensuite, avec sa propre licence.\n\n" % ("Malo-IA", a.version)
+    entete = "%s %s\n\nCe programme installe Malo-IA, Python et le terminal Strata. L'IA est téléchargée ensuite, avec sa propre licence.\n\nMalo-IA : usage non commercial seulement (licence PolyForm Noncommercial 1.0.0, texte anglais ci-dessous). Strata et les autres composants gardent leur propre licence.\n\n" % ("Malo-IA", a.version)
     # Marque UTF-8 : sans elle, l'installateur lirait les accents de travers.
     (contenu / "LICENCES.txt").write_text(
         entete + (DEPOT / "LICENSE").read_text(encoding="utf-8") + "\n\n" + (DEPOT / "NOTICE.md").read_text(encoding="utf-8")

@@ -53,6 +53,7 @@ def test_page_a_notre_nom_avec_credit():
     assert "<title>%s</title>" % passerelle.NOM_HTML in b
     assert "<span>strata</span>" not in b and "logo.svg" in b
     assert b.count("Niko1221 and the Strata contributors") == 1
+    assert b.count("usage non commercial seulement") == 1
     assert "tab-btn-reglages" in b and "reglages.js" in b
 
 
